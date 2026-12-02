@@ -11,7 +11,10 @@ import 'package:wallet_unsaac/features/auth/domain/repositories/auth_repository.
 /// memoria y las pierde al cerrar la app: no es un sistema de autenticación de
 /// producción. Permite que el taller y la demo funcionen sin conectividad.
 class InMemoryAuthRepository implements AuthRepository {
-  InMemoryAuthRepository({this.latency = const Duration(milliseconds: 250)}) {
+  InMemoryAuthRepository({
+    this.latency = const Duration(milliseconds: 250),
+    this.expireAfter,
+  }) {
     final demo = AuthUser(
       uid: 'local-demo',
       email: DemoCredentials.email,
@@ -22,11 +25,17 @@ class InMemoryAuthRepository implements AuthRepository {
   }
 
   final Duration latency;
+
+  /// Demo (Reto 3): si se define, la sesión vence [expireAfter] después de
+  /// entrar, para reproducir una expiración sin que Firebase revoque el token.
+  final Duration? expireAfter;
+
   final Map<String, AuthUser> _users = <String, AuthUser>{};
   final Map<String, String> _passwords = <String, String>{};
   final StreamController<AuthUser?> _changes =
       StreamController<AuthUser?>.broadcast();
 
+  Timer? _expiryTimer;
   AuthUser? _currentUser;
 
   @override
@@ -54,6 +63,7 @@ class InMemoryAuthRepository implements AuthRepository {
     }
     _currentUser = user;
     _changes.add(user);
+    _scheduleExpiry();
     return user;
   }
 
@@ -81,12 +91,14 @@ class InMemoryAuthRepository implements AuthRepository {
     _passwords[key] = password;
     _currentUser = user;
     _changes.add(user);
+    _scheduleExpiry();
     return user;
   }
 
   @override
   Future<void> signOut() async {
     await _simulateNetwork();
+    _expiryTimer?.cancel();
     _currentUser = null;
     _changes.add(null);
   }
@@ -115,6 +127,19 @@ class InMemoryAuthRepository implements AuthRepository {
   }
 
   String _normalize(String email) => email.trim().toLowerCase();
+
+  /// Demo (Reto 3): programa el vencimiento de la sesión. Al dispararse, emite
+  /// `null` en el stream estando autenticado y sin un cierre voluntario, de modo
+  /// que el bloc lo interpreta como expiración y ofrece volver a iniciar sesión.
+  void _scheduleExpiry() {
+    final duration = expireAfter;
+    if (duration == null) return;
+    _expiryTimer?.cancel();
+    _expiryTimer = Timer(duration, () {
+      _currentUser = null;
+      _changes.add(null);
+    });
+  }
 
   Future<void> _simulateNetwork() async {
     if (latency > Duration.zero) {

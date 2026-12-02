@@ -37,6 +37,21 @@ class WalletApp extends StatelessWidget {
   final WalletRepository? walletRepository;
   final AuthRepository? authRepository;
 
+  /// Reto 3 (demo): con `--dart-define=SIMULAR_EXPIRACION=true` la app corre en
+  /// modo local y la sesión vence a los 12 s de entrar, para reproducir una
+  /// expiración que Firebase no permite forzar en el emulador.
+  static const bool _simulateExpiration =
+      bool.fromEnvironment('SIMULAR_EXPIRACION');
+
+  AuthRepository _defaultAuthRepository() {
+    if (_simulateExpiration) {
+      return InMemoryAuthRepository(expireAfter: const Duration(seconds: 12));
+    }
+    return firebaseStatus.isReady
+        ? FirebaseAuthRepository()
+        : InMemoryAuthRepository();
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
@@ -45,11 +60,7 @@ class WalletApp extends StatelessWidget {
           create: (_) => walletRepository ?? InMemoryWalletRepository(),
         ),
         RepositoryProvider<AuthRepository>(
-          create: (_) =>
-              authRepository ??
-              (firebaseStatus.isReady
-                  ? FirebaseAuthRepository()
-                  : InMemoryAuthRepository()),
+          create: (_) => authRepository ?? _defaultAuthRepository(),
         ),
       ],
       child: MultiBlocProvider(
