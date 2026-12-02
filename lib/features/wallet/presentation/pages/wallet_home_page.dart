@@ -43,9 +43,14 @@ class WalletHomePage extends StatelessWidget {
           children: [
             const UnsaacLogo(size: 32),
             const SizedBox(width: 10),
-            Text(
-              AppProfile.appName,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+            Flexible(
+              child: Text(
+                AppProfile.appName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+              ),
             ),
           ],
         ),
@@ -156,31 +161,10 @@ class _ProfileButton extends StatelessWidget {
 
   Future<void> _editName(BuildContext context, AuthUser user) async {
     final bloc = context.read<AuthBloc>();
-    final controller = TextEditingController(text: user.displayName ?? '');
     final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Editar perfil'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Nombre para mostrar'),
-          onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
+      builder: (_) => _EditNameDialog(initialName: user.displayName ?? ''),
     );
-    controller.dispose();
     final trimmed = name?.trim() ?? '';
     if (trimmed.isNotEmpty) {
       bloc.add(AuthDisplayNameUpdated(trimmed));
@@ -220,6 +204,55 @@ class _ProfileButton extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Diálogo con estado propio para editar el nombre para mostrar (Reto 2).
+///
+/// Posee su [TextEditingController] y lo libera en [dispose], cuando el diálogo
+/// ya está completamente desmontado. Así se evita el error de usar el
+/// controller tras liberarlo mientras la animación de cierre aún está en curso.
+class _EditNameDialog extends StatefulWidget {
+  const _EditNameDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_EditNameDialog> createState() => _EditNameDialogState();
+}
+
+class _EditNameDialogState extends State<_EditNameDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initialName);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Editar perfil'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'Nombre para mostrar'),
+        onSubmitted: (value) => Navigator.of(context).pop(value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('Guardar'),
+        ),
+      ],
     );
   }
 }
