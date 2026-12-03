@@ -16,6 +16,13 @@ Aplicativo de finanzas personales para Android del curso *Desarrollo de Software
   parámetro), un **guardián de sesión** en `redirect`, `refreshListenable`
   conectado al `AuthBloc`, un *shell* con **navegación inferior** y **página de
   error**, más **cinco pruebas de navegación**.
+- **Sesión 5 (entregable D3):** persistencia en **Cloud Firestore** con una
+  **colección por usuario** (`users/{uid}/transactions/{txId}`), un **mapper**
+  dominio ↔ documento, **reglas de seguridad** con aislamiento por `uid` y
+  validación de datos, un **índice compuesto** documentado y un **repositorio
+  reactivo** (`watchSummary()` con `snapshots()`). Incluye los **tres retos**:
+  consulta por rango (`watchMonth`), borrado lógico (`deletedAt`) y auditoría
+  (`createdAt`/`updatedAt`/`createdBy` protegidos por reglas).
 
 - **Autor:** 021501@unsaac.edu.pe
 - **Docente:** Mtro. Ing. Yover Collantes Valer
@@ -25,7 +32,7 @@ Aplicativo de finanzas personales para Android del curso *Desarrollo de Software
 
 ```
 flutter analyze   →  No issues found!
-flutter test      →  +71: All tests passed!
+flutter test      →  +79: All tests passed!
 ```
 
 ## Entorno
@@ -37,14 +44,15 @@ flutter test      →  +71: All tests passed!
 | Git         | 2.54.0 |
 
 Dependencias del flujo: `flutter_bloc`, `equatable`, `firebase_core`, `firebase_auth`,
-`go_router` (navegación declarativa) y `bloc_test` (esta última en `dev_dependencies`).
+`cloud_firestore` (persistencia reactiva), `go_router` (navegación declarativa) y
+`bloc_test` (esta última en `dev_dependencies`).
 
 ## Puesta en marcha
 
 ```bash
 flutter pub get      # instalar dependencias
 flutter analyze      # análisis estático (debe salir "No issues found!")
-flutter test         # 71 pruebas (dominio, blocs, Cubits, widgets y navegación)
+flutter test         # 79 pruebas (dominio, blocs, Cubits, widgets, navegación y Firestore)
 flutter run          # ejecutar en emulador o dispositivo Android
 ```
 
@@ -106,10 +114,11 @@ lib/
 │       └── widgets/            # ShellScaffold (NavigationBar con dos ramas)
 └── features/wallet/
     ├── domain/
-    │   ├── entities/            # Movement, WalletSummary (Equatable; cálculo del saldo)
-    │   └── repositories/        # WalletRepository (contrato de 4 operaciones)
+    │   ├── entities/            # Movement (+ deletedAt/auditoría), WalletSummary
+    │   └── repositories/        # WalletRepository (contrato reactivo: load/watch/CRUD)
     ├── data/
-    │   └── repositories/        # InMemoryWalletRepository (vistas inmutables)
+    │   ├── mappers/             # MovementFirestoreMapper (Movement ↔ documento)  ← S5
+    │   └── repositories/        # InMemoryWalletRepository, FirestoreWalletRepository  ← S5
     └── presentation/
         ├── blocs/movements/     # MovementsBloc, MovementsEvent, MovementsState
         ├── cubits/              # PrivacyCubit (saldo privado)
@@ -340,12 +349,101 @@ Montan la app real con `FakeAuthRepository` y navegan por URL con
 - [x] Detalle con parámetro y página de error.
 - [x] Cinco pruebas de navegación; suite completa (71) y `flutter analyze` en verde.
 
+## Cloud Firestore (Sesión 5 · cierre de D3)
+
+La Sesión 5 sustituye el almacenamiento en memoria por **Cloud Firestore** sin tocar
+la presentación: ambos repositorios cumplen el contrato `WalletRepository`. `app.dart`
+elige `FirestoreWalletRepository` si Firebase está listo y `InMemoryWalletRepository`
+en modo local.
+
+### Modelo: una colección por usuario
+
+```
+users/{uid}/transactions/{txId}
+```
+
+La identidad del usuario es la raíz; los movimientos viven en una **subcolección**.
+Se prefiere a una colección global filtrada por `uid` por tres razones: **aislamiento**
+(la regla se escribe una vez sobre la ruta), **consultas** (no hace falta filtrar por
+`uid` en cada lectura) y **reglas** (la propiedad se expresa en el camino).
+
+| Campo | Tipo | Restricción |
+|-------|------|-------------|
+| `title` | string | 1 a 120 |
+| `category` | string | hasta 60 |
+| `amount` | number | > 0 y ≤ 1 000 000 |
+| `type` | string | `income` o `expense` |
+| `date` | timestamp | fecha del movimiento |
+| `deletedAt` | timestamp \| null | borrado lógico (Reto 2) |
+| `createdAt` / `updatedAt` | timestamp | auditoría del servidor (Reto 3) |
+| `createdBy` | string | `uid` del autor (Reto 3) |
+
+El `id` **no se guarda**: es el identificador del documento. El mapper
+(`MovementFirestoreMapper`) convierte `DateTime` ↔ `Timestamp`, tolera campos
+faltantes y es lo único que importa `cloud_firestore` en la lectura/escritura.
+
+### Reglas de seguridad (`firestore.rules`)
+
+- exigen `request.auth != null` (`signedIn`);
+- comparan `request.auth.uid` con el `uid` de la ruta (`owns`) → **aislamiento**;
+- validan que solo existan los campos permitidos, con tipos, longitudes, monto y fecha;
+- **Reto 3:** `createdBy == request.auth.uid` al crear y `createdAt`/`createdBy`
+  **inmutables** al editar, de modo que el cliente no puede falsificar la autoría.
+
+Publicación: `firebase deploy --only firestore:rules`. El modo de prueba se cierra
+antes de entregar.
+
+### Matriz de acceso (probada con dos usuarios)
+
+| Caso | Usuario A | Usuario B |
+|------|-----------|-----------|
+| Lee su colección | Permitido | Permitido |
+| Lee la colección ajena | Denegado | Denegado |
+| Crea datos inválidos | Denegado | Denegado |
+| Elimina su movimiento | Permitido | Permitido |
+
+El caso permitido y el denegado se evidencian en el **simulador de reglas** de la
+consola de Firebase (`permission-denied`): es la evidencia central de D3.
+
+### Repositorio reactivo e índices
+
+`watchSummary()` devuelve `Stream<WalletSummary>` apoyado en `snapshots()`, ordenado
+por `date` descendente; `loadSummary()` sigue existiendo para una lectura puntual (es
+la que consume el `MovementsBloc`, dueño del estado; la integración plena del CRUD
+reactivo en el bloc corresponde a la Sesión 6). El **índice compuesto** de ejemplo
+(`type` ASC + `date` DESC) se declara en `firestore.indexes.json`; `watchMonth` usa un
+rango sobre `date` que resuelve el índice de un solo campo. La **caché** de Firestore
+acelera la lectura sin conexión, pero **no reemplaza a las reglas**: estas se evalúan
+en el servidor.
+
+### Los tres retos (Sesión 5)
+
+- **Reto 1 · Consulta por rango:** `watchMonth(DateTime month)` filtra con
+  `date >= inicio` y `date < fin`, ordena descendente y no trae documentos de otro mes.
+- **Reto 2 · Borrado lógico:** `softDelete(movementId)` marca `deletedAt`; el movimiento
+  desaparece de la lista pero el documento se conserva y el `id` no se pierde.
+- **Reto 3 · Auditoría de escrituras:** el servidor fija `createdAt`/`updatedAt` con
+  `serverTimestamp()` y `createdBy` con el `uid`; las reglas impiden cambiar la autoría.
+
+### Verificación de D3 (cierre)
+
+- [x] Colección por usuario operativa (`users/{uid}/transactions`).
+- [x] Reglas publicadas con aislamiento por `uid` y validación de datos.
+- [x] Mapper `fromMap`/`toMap` documentado y probado.
+- [x] Repositorio reactivo con `snapshots()` (`watchSummary`).
+- [x] Índice compuesto declarado en `firestore.indexes.json`.
+- [x] Caché sin conexión explicada (no sustituye a las reglas).
+- [x] Aislamiento probado con dos usuarios (simulador).
+- [x] Ocho pruebas nuevas; suite completa (79) y `flutter analyze` en verde.
+
 ## Pruebas
 
-71 pruebas en `test/`:
+79 pruebas en `test/`:
 
 | Archivo | Qué verifica |
 |---------|--------------|
+| `movement_firestore_mapper_test.dart` | mapper de la Sesión 5: `toMap` convierte la fecha en `Timestamp` y omite los campos nulos, `fromMap` reconstruye el `id` y usa valores seguros, y conserva borrado lógico y auditoría |
+| `in_memory_wallet_repository_test.dart` | repositorio reactivo: `watchSummary` emite el estado inicial y los cambios, `watchMonth` filtra por mes (Reto 1) y `softDelete` oculta sin borrar (Reto 2) |
 | `navigation_test.dart` | navegación de la Sesión 4: guardián de sesión (ruta privada → login, login → billetera), cierre desde el perfil, detalle con parámetro de ruta y página de error |
 | `movements_bloc_test.dart` | pruebas del bloc: estado inicial, alta, edición, baja, no-emisión, limpieza, guardado visible, filtro por tipo y caminos de error (lectura, alta, baja) |
 | `movements_state_test.dart` | 5 pruebas de igualdad por valor de entidades y estados |
@@ -380,4 +478,5 @@ Las tres pruebas obligatorias del D1 (estado inicial, alta y baja) están en
 - Google. *Add Firebase to your Flutter app* — https://firebase.google.com/docs/flutter/setup
 - Flutter Team. *Testing Flutter apps* — https://docs.flutter.dev/testing/overview
 - Flutter Team. *go_router*, *Navigation and routing*, *Deep linking* — https://pub.dev/packages/go_router · https://docs.flutter.dev/ui/navigation
+- Firebase. *cloud_firestore*, *Data model*, *Security rules*, *Order and limit data*, *Offline data* — https://pub.dev/packages/cloud_firestore · https://firebase.google.com/docs/firestore
 - OWASP Foundation. *Authentication cheat sheet* — https://cheatsheetseries.owasp.org

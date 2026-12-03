@@ -9,9 +9,27 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dar
 ///
 /// Cada operación devuelve el resumen actualizado. Esa decisión mantiene el
 /// bloc libre de cálculos y permite probar el repositorio por separado.
+///
+/// La Sesión 5 sustituye la implementación en memoria por una sobre Cloud
+/// Firestore sin tocar esta interfaz y añade la lectura reactiva
+/// ([watchSummary]) que `snapshots()` hace posible. El bloc sigue siendo el
+/// dueño del estado a través de [loadSummary]; la integración plena del CRUD
+/// reactivo corresponde a la Sesión 6.
 abstract interface class WalletRepository {
-  /// Lee el resumen completo de la billetera.
+  /// Lee el resumen completo de la billetera (lectura puntual).
   Future<WalletSummary> loadSummary();
+
+  /// Observa el resumen y recibe una nueva emisión después de cada cambio.
+  ///
+  /// Es la operación reactiva: sobre Firestore se apoya en `snapshots()`; en
+  /// memoria, en un `StreamController.broadcast`. Solo expone los movimientos
+  /// activos (Reto 2: los borrados lógicamente quedan fuera).
+  Stream<WalletSummary> watchSummary();
+
+  /// Observa solo los movimientos del mes indicado, ordenados por fecha
+  /// descendente (Sesión 5 · Reto 1). El filtro por rango vive en la consulta;
+  /// no trae documentos de otro mes.
+  Stream<WalletSummary> watchMonth(DateTime month);
 
   /// Registra un movimiento y devuelve el resumen resultante.
   Future<WalletSummary> addMovement(Movement movement);
@@ -25,6 +43,11 @@ abstract interface class WalletRepository {
   ///
   /// Si el identificador no existe, la operación no falla: es idempotente.
   Future<WalletSummary> removeMovement(String movementId);
+
+  /// Borrado lógico (Sesión 5 · Reto 2): marca el movimiento con `deletedAt`
+  /// en vez de borrarlo. Desaparece de la lista pero el documento se conserva
+  /// y el [id] no se pierde, de modo que la papelera se puede reconstruir.
+  Future<WalletSummary> softDelete(String movementId);
 
   /// Vacía el historial y devuelve el resumen resultante.
   Future<WalletSummary> clearMovements();

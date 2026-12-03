@@ -57,6 +57,14 @@ class _FailingRepository implements WalletRepository {
   }
 
   @override
+  Stream<WalletSummary> watchSummary() =>
+      Stream<WalletSummary>.error(Exception('Servicio no disponible'));
+
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) =>
+      Stream<WalletSummary>.error(Exception('Servicio no disponible'));
+
+  @override
   Future<WalletSummary> addMovement(Movement movement) async {
     throw Exception('Servicio no disponible');
   }
@@ -68,6 +76,11 @@ class _FailingRepository implements WalletRepository {
 
   @override
   Future<WalletSummary> removeMovement(String movementId) async {
+    throw Exception('Servicio no disponible');
+  }
+
+  @override
+  Future<WalletSummary> softDelete(String movementId) async {
     throw Exception('Servicio no disponible');
   }
 

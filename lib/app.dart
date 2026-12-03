@@ -13,6 +13,7 @@ import 'package:wallet_unsaac/features/auth/domain/repositories/auth_repository.
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_state.dart';
+import 'package:wallet_unsaac/features/wallet/data/repositories/firestore_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
@@ -56,12 +57,24 @@ class WalletApp extends StatelessWidget {
         : InMemoryAuthRepository();
   }
 
+  /// Sesión 5: si Firebase está listo, los movimientos viven en Cloud Firestore;
+  /// si no, la app conserva el modo local con datos en memoria. La presentación
+  /// no cambia: ambos repositorios cumplen el contrato [WalletRepository].
+  WalletRepository _defaultWalletRepository() {
+    // Reto 3 (demo): en modo de expiración simulada no hay Firebase, así que el
+    // historial también corre en memoria.
+    if (_simulateExpiration) return InMemoryWalletRepository();
+    return firebaseStatus.isReady
+        ? FirestoreWalletRepository()
+        : InMemoryWalletRepository();
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider<WalletRepository>(
-          create: (_) => walletRepository ?? InMemoryWalletRepository(),
+          create: (_) => walletRepository ?? _defaultWalletRepository(),
         ),
         RepositoryProvider<AuthRepository>(
           create: (_) => authRepository ?? _defaultAuthRepository(),

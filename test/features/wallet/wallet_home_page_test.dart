@@ -24,6 +24,14 @@ class _FailingRepository implements WalletRepository {
   Future<WalletSummary> loadSummary() async => throw Exception('sin conexión');
 
   @override
+  Stream<WalletSummary> watchSummary() =>
+      Stream<WalletSummary>.error(Exception('sin conexión'));
+
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) =>
+      Stream<WalletSummary>.error(Exception('sin conexión'));
+
+  @override
   Future<WalletSummary> addMovement(Movement movement) async =>
       throw Exception('sin conexión');
 
@@ -33,6 +41,10 @@ class _FailingRepository implements WalletRepository {
 
   @override
   Future<WalletSummary> removeMovement(String movementId) async =>
+      throw Exception('sin conexión');
+
+  @override
+  Future<WalletSummary> softDelete(String movementId) async =>
       throw Exception('sin conexión');
 
   @override
@@ -59,6 +71,15 @@ class _AddFailingRepository implements WalletRepository {
       WalletSummary(movements: List<Movement>.unmodifiable(_movements));
 
   @override
+  Stream<WalletSummary> watchSummary() => Stream<WalletSummary>.value(
+    WalletSummary(movements: List<Movement>.unmodifiable(_movements)),
+  );
+
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) =>
+      watchSummary();
+
+  @override
   Future<WalletSummary> addMovement(Movement movement) async =>
       throw Exception('sin conexión');
 
@@ -68,6 +89,10 @@ class _AddFailingRepository implements WalletRepository {
 
   @override
   Future<WalletSummary> removeMovement(String movementId) async =>
+      throw Exception('sin conexión');
+
+  @override
+  Future<WalletSummary> softDelete(String movementId) async =>
       throw Exception('sin conexión');
 
   @override
