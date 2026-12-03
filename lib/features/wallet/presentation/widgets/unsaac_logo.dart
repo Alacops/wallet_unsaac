@@ -29,7 +29,8 @@ class UnsaacLogo extends StatelessWidget {
       fit: BoxFit.contain,
       filterQuality: FilterQuality.high,
       cacheHeight: decodeHeight,
-      errorBuilder: (context, error, stackTrace) => _MonogramFallback(size: size),
+      errorBuilder: (context, error, stackTrace) =>
+          _MonogramFallback(size: size),
     );
   }
 }

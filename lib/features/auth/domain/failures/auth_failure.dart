@@ -51,14 +51,14 @@ abstract final class AuthMessages {
       'Tu sesión expiró. Vuelve a iniciar sesión.';
 
   static String forReason(AuthFailureReason reason) => switch (reason) {
-        AuthFailureReason.invalidEmail => invalidEmail,
-        AuthFailureReason.invalidCredentials => invalidCredentials,
-        AuthFailureReason.userDisabled => userDisabled,
-        AuthFailureReason.emailAlreadyInUse => emailAlreadyInUse,
-        AuthFailureReason.weakPassword => weakPassword,
-        AuthFailureReason.operationNotAllowed => operationNotAllowed,
-        AuthFailureReason.tooManyRequests => tooManyRequests,
-        AuthFailureReason.network => network,
-        AuthFailureReason.unknown => unknown,
-      };
+    AuthFailureReason.invalidEmail => invalidEmail,
+    AuthFailureReason.invalidCredentials => invalidCredentials,
+    AuthFailureReason.userDisabled => userDisabled,
+    AuthFailureReason.emailAlreadyInUse => emailAlreadyInUse,
+    AuthFailureReason.weakPassword => weakPassword,
+    AuthFailureReason.operationNotAllowed => operationNotAllowed,
+    AuthFailureReason.tooManyRequests => tooManyRequests,
+    AuthFailureReason.network => network,
+    AuthFailureReason.unknown => unknown,
+  };
 }

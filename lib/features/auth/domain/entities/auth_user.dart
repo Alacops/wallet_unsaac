@@ -4,11 +4,7 @@ import 'package:equatable/equatable.dart';
 /// entidad propia del dominio, de modo que el resto de la app no dependa del
 /// SDK. Implementa [Equatable] para que los estados comparen por valor.
 class AuthUser extends Equatable {
-  const AuthUser({
-    required this.uid,
-    required this.email,
-    this.displayName,
-  });
+  const AuthUser({required this.uid, required this.email, this.displayName});
 
   final String uid;
   final String email;

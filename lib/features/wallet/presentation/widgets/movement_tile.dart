@@ -5,6 +5,7 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 /// Fila de un movimiento financiero.
 ///
 /// Recibe [hideAmount]; cuando está activo enmascara el importe. Si se entrega
+/// [onTap], la fila abre el detalle del movimiento al tocarla. Si se entrega
 /// [onDelete], muestra un botón para eliminar el movimiento. La fila no habla
 /// con el repositorio ni con el bloc: solo invoca el callback que recibe.
 class MovementTile extends StatelessWidget {
@@ -12,12 +13,14 @@ class MovementTile extends StatelessWidget {
     super.key,
     required this.movement,
     this.hideAmount = false,
+    this.onTap,
     this.onEdit,
     this.onDelete,
   });
 
   final Movement movement;
   final bool hideAmount;
+  final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -34,11 +37,13 @@ class MovementTile extends StatelessWidget {
         : scheme.error;
 
     final sign = movement.isIncome ? '+' : '-';
-    final trailing =
-        hideAmount ? _mask : '$sign ${MoneyFormat.soles(movement.amount)}';
+    final trailing = hideAmount
+        ? _mask
+        : '$sign ${MoneyFormat.soles(movement.amount)}';
 
     return Card(
       child: ListTile(
+        onTap: onTap,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         leading: CircleAvatar(
           backgroundColor: accent.withValues(alpha: 0.12),

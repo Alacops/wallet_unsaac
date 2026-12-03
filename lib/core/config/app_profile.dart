@@ -53,8 +53,10 @@ abstract final class AppProfile {
 
   /// Iniciales para el monograma de respaldo (p. ej. "JC").
   static String get initials {
-    final parts =
-        studentName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+    final parts = studentName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty);
     if (parts.isEmpty || studentName.startsWith('REEMPLAZAR')) return 'UN';
     final letters = parts.take(2).map((p) => p[0].toUpperCase()).join();
     return letters.isEmpty ? 'UN' : letters;

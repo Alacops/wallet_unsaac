@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:wallet_unsaac/core/config/demo_credentials.dart';
+import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_state.dart';
-import 'package:wallet_unsaac/features/auth/presentation/pages/register_page.dart';
 import 'package:wallet_unsaac/features/auth/presentation/utils/auth_validators.dart';
 import 'package:wallet_unsaac/features/auth/presentation/widgets/auth_form_field.dart';
 import 'package:wallet_unsaac/features/auth/presentation/widgets/auth_scaffold.dart';
@@ -40,14 +41,12 @@ class _LoginPageState extends State<LoginPage> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
     context.read<AuthBloc>().add(
-          AuthLoginRequested(email: _email.text.trim(), password: _password.text),
-        );
+      AuthLoginRequested(email: _email.text.trim(), password: _password.text),
+    );
   }
 
-  Future<void> _openRegister() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const RegisterPage()),
-    );
+  void _openRegister() {
+    context.pushNamed(AppRoutes.registerName);
   }
 
   /// Reto 1: valida solo el correo y pide el enlace de recuperación.
@@ -63,9 +62,9 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
     FocusScope.of(context).unfocus();
-    context
-        .read<AuthBloc>()
-        .add(AuthPasswordResetRequested(_email.text.trim()));
+    context.read<AuthBloc>().add(
+      AuthPasswordResetRequested(_email.text.trim()),
+    );
   }
 
   @override
@@ -116,7 +115,9 @@ class _LoginPageState extends State<LoginPage> {
               validator: AuthValidators.password,
               onFieldSubmitted: (_) => _submit(),
               suffixIcon: IconButton(
-                tooltip: _obscurePassword ? 'Mostrar contraseña' : 'Ocultar contraseña',
+                tooltip: _obscurePassword
+                    ? 'Mostrar contraseña'
+                    : 'Ocultar contraseña',
                 onPressed: () {
                   setState(() => _obscurePassword = !_obscurePassword);
                 },
@@ -192,7 +193,10 @@ class _DemoHint extends StatelessWidget {
         children: [
           Text(
             'Modo local',
-            style: TextStyle(fontWeight: FontWeight.w700, color: scheme.primary),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: scheme.primary,
+            ),
           ),
           const SizedBox(height: 4),
           Text('${DemoCredentials.email} · ${DemoCredentials.password}'),

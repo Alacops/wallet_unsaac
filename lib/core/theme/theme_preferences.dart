@@ -42,6 +42,6 @@ class ThemePreferences {
 /// Convierte un nombre persistido en `ThemeMode`. Un valor desconocido o nulo
 /// cae en `ThemeMode.system`.
 ThemeMode themeModeFromName(String? name) => ThemeMode.values.firstWhere(
-      (mode) => mode.name == name,
-      orElse: () => ThemeMode.system,
-    );
+  (mode) => mode.name == name,
+  orElse: () => ThemeMode.system,
+);

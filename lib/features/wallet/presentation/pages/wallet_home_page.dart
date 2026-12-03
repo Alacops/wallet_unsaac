@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:wallet_unsaac/core/config/app_profile.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
+import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 import 'package:wallet_unsaac/features/auth/domain/entities/auth_user.dart';
@@ -48,8 +50,10 @@ class WalletHomePage extends StatelessWidget {
                 AppProfile.appName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
+                ),
               ),
             ),
           ],
@@ -58,7 +62,6 @@ class WalletHomePage extends StatelessWidget {
           _ProfileButton(),
           _ClearHistoryButton(),
           _ThemeModeButton(),
-          _SignOutButton(),
           SizedBox(width: 8),
         ],
       ),
@@ -78,9 +81,9 @@ class WalletHomePage extends StatelessWidget {
                 content: Text(message),
                 action: SnackBarAction(
                   label: 'Reintentar',
-                  onPressed: () => context
-                      .read<MovementsBloc>()
-                      .add(const MovementsStarted()),
+                  onPressed: () => context.read<MovementsBloc>().add(
+                    const MovementsStarted(),
+                  ),
                 ),
               ),
             );
@@ -99,20 +102,19 @@ class WalletHomePage extends StatelessWidget {
           },
           builder: (context, state) {
             return switch (state) {
-              MovementsInitial() ||
-              MovementsLoading() =>
-                const Center(child: CircularProgressIndicator()),
+              MovementsInitial() || MovementsLoading() => const Center(
+                child: CircularProgressIndicator(),
+              ),
               MovementsFailure(:final message) => _ErrorView(
-                  message: message,
-                  onRetry: () => context
-                      .read<MovementsBloc>()
-                      .add(const MovementsStarted()),
-                ),
+                message: message,
+                onRetry: () =>
+                    context.read<MovementsBloc>().add(const MovementsStarted()),
+              ),
               MovementsReady(:final summary, :final isSaving) => _SummaryView(
-                  summary: summary,
-                  isSaving: isSaving,
-                  firebaseStatus: firebaseStatus,
-                ),
+                summary: summary,
+                isSaving: isSaving,
+                firebaseStatus: firebaseStatus,
+              ),
             };
           },
         ),
@@ -132,17 +134,17 @@ class _ThemeModeButton extends StatelessWidget {
       builder: (context, state) {
         final (IconData icon, String tooltip) = switch (state.mode) {
           ThemeMode.light => (
-              Icons.light_mode_outlined,
-              'Tema claro · tocar para oscuro',
-            ),
+            Icons.light_mode_outlined,
+            'Tema claro · tocar para oscuro',
+          ),
           ThemeMode.dark => (
-              Icons.dark_mode_outlined,
-              'Tema oscuro · tocar para seguir al sistema',
-            ),
+            Icons.dark_mode_outlined,
+            'Tema oscuro · tocar para seguir al sistema',
+          ),
           ThemeMode.system => (
-              Icons.brightness_auto_outlined,
-              'Según el sistema · tocar para claro',
-            ),
+            Icons.brightness_auto_outlined,
+            'Según el sistema · tocar para claro',
+          ),
         };
         return IconButton(
           tooltip: tooltip,
@@ -223,8 +225,9 @@ class _EditNameDialog extends StatefulWidget {
 }
 
 class _EditNameDialogState extends State<_EditNameDialog> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initialName);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialName,
+  );
 
   @override
   void dispose() {
@@ -253,45 +256,6 @@ class _EditNameDialogState extends State<_EditNameDialog> {
           child: const Text('Guardar'),
         ),
       ],
-    );
-  }
-}
-
-/// Botón del AppBar que cierra la sesión tras confirmar. Envía
-/// [AuthLogoutRequested]; el [AuthGate] vuelve a la pantalla de acceso.
-class _SignOutButton extends StatelessWidget {
-  const _SignOutButton();
-
-  Future<void> _confirmAndSignOut(BuildContext context) async {
-    final bloc = context.read<AuthBloc>();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Cerrar sesión'),
-        content: const Text('¿Seguro que quieres cerrar tu sesión?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Cerrar sesión'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed ?? false) {
-      bloc.add(const AuthLogoutRequested());
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: 'Cerrar sesión',
-      icon: const Icon(Icons.logout_rounded),
-      onPressed: () => _confirmAndSignOut(context),
     );
   }
 }
@@ -388,8 +352,7 @@ class _SummaryView extends StatelessWidget {
           onRefresh: () async {
             final bloc = context.read<MovementsBloc>();
             bloc.add(const MovementsStarted());
-            await bloc.stream
-                .firstWhere((state) => state is! MovementsLoading);
+            await bloc.stream.firstWhere((state) => state is! MovementsLoading);
           },
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -474,12 +437,14 @@ class _SummaryView extends StatelessWidget {
                 builder: (context, filter) {
                   final visible = switch (filter) {
                     MovementFilter.all => summary.movements,
-                    MovementFilter.income => summary.movements
-                        .where((movement) => movement.isIncome)
-                        .toList(),
-                    MovementFilter.expense => summary.movements
-                        .where((movement) => !movement.isIncome)
-                        .toList(),
+                    MovementFilter.income =>
+                      summary.movements
+                          .where((movement) => movement.isIncome)
+                          .toList(),
+                    MovementFilter.expense =>
+                      summary.movements
+                          .where((movement) => !movement.isIncome)
+                          .toList(),
                   };
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -514,10 +479,14 @@ class _SummaryView extends StatelessWidget {
                           MovementTile(
                             movement: movement,
                             hideAmount: privacy.hidden,
+                            onTap: () => context.pushNamed(
+                              AppRoutes.movementDetailName,
+                              pathParameters: {'id': movement.id},
+                            ),
                             onEdit: () => _editMovement(context, movement),
-                            onDelete: () => context
-                                .read<MovementsBloc>()
-                                .add(MovementRemoved(movement.id)),
+                            onDelete: () => context.read<MovementsBloc>().add(
+                              MovementRemoved(movement.id),
+                            ),
                           ),
                           const SizedBox(height: 10),
                         ],
@@ -596,8 +565,11 @@ class _AcademicFooter extends StatelessWidget {
         const UnsaacLogo(size: 36),
         const SizedBox(height: 8),
         Text(AppProfile.courseLine, style: style, textAlign: TextAlign.center),
-        Text('Docente: ${AppProfile.teacher}',
-            style: style, textAlign: TextAlign.center),
+        Text(
+          'Docente: ${AppProfile.teacher}',
+          style: style,
+          textAlign: TextAlign.center,
+        ),
         Text(AppProfile.unit, style: style, textAlign: TextAlign.center),
         const SizedBox(height: 4),
         Text(
@@ -678,11 +650,13 @@ class _EditMovementDialogState extends State<_EditMovementDialog> {
                 labelText: 'Monto',
                 prefixText: 'S/ ',
               ),
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               validator: (value) {
-                final parsed =
-                    double.tryParse((value ?? '').replaceAll(',', '.'));
+                final parsed = double.tryParse(
+                  (value ?? '').replaceAll(',', '.'),
+                );
                 if (parsed == null || parsed <= 0) {
                   return 'Escribe un monto válido';
                 }
@@ -720,9 +694,7 @@ class _NoMovementsForFilter extends StatelessWidget {
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: 12),
-            const Expanded(
-              child: Text('No hay movimientos de este tipo.'),
-            ),
+            const Expanded(child: Text('No hay movimientos de este tipo.')),
           ],
         ),
       ),

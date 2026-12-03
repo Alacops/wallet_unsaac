@@ -10,7 +10,7 @@ import 'package:wallet_unsaac/features/auth/domain/repositories/auth_repository.
 /// [AuthRepository]. Esta clase traduce usuarios, credenciales y errores.
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository({fb.FirebaseAuth? auth})
-      : _auth = auth ?? fb.FirebaseAuth.instance;
+    : _auth = auth ?? fb.FirebaseAuth.instance;
 
   final fb.FirebaseAuth _auth;
 

@@ -10,8 +10,12 @@ Aplicativo de finanzas personales para Android del curso *Desarrollo de Software
   retos** de la guía (edición, guardado visible, error con reintento y filtro).
 - **Sesión 3 (avance de D2):** **autenticación con Firebase** (Email/Password),
   registro, inicio y **cierre de sesión**, sesión **persistente** gobernada por un
-  `AuthBloc` y un `AuthGate` que decide la pantalla; todo probado sin depender de
-  Firebase (repositorio falso + modo local).
+  `AuthBloc`; todo probado sin depender de Firebase (repositorio falso + modo local).
+- **Sesión 4 (cierre de D2):** **navegación protegida con GoRouter**. Rutas
+  declarativas (splash, login, registro, billetera, perfil y detalle con
+  parámetro), un **guardián de sesión** en `redirect`, `refreshListenable`
+  conectado al `AuthBloc`, un *shell* con **navegación inferior** y **página de
+  error**, más **cinco pruebas de navegación**.
 
 - **Autor:** 021501@unsaac.edu.pe
 - **Docente:** Mtro. Ing. Yover Collantes Valer
@@ -21,7 +25,7 @@ Aplicativo de finanzas personales para Android del curso *Desarrollo de Software
 
 ```
 flutter analyze   →  No issues found!
-flutter test      →  +64: All tests passed!
+flutter test      →  +71: All tests passed!
 ```
 
 ## Entorno
@@ -32,15 +36,15 @@ flutter test      →  +64: All tests passed!
 | Dart        | 3.13.4 |
 | Git         | 2.54.0 |
 
-Dependencias del flujo: `flutter_bloc`, `equatable`, `firebase_core`, `firebase_auth`
-y `bloc_test` (esta última en `dev_dependencies`).
+Dependencias del flujo: `flutter_bloc`, `equatable`, `firebase_core`, `firebase_auth`,
+`go_router` (navegación declarativa) y `bloc_test` (esta última en `dev_dependencies`).
 
 ## Puesta en marcha
 
 ```bash
 flutter pub get      # instalar dependencias
 flutter analyze      # análisis estático (debe salir "No issues found!")
-flutter test         # 64 pruebas (dominio, blocs, Cubits y widgets)
+flutter test         # 71 pruebas (dominio, blocs, Cubits, widgets y navegación)
 flutter run          # ejecutar en emulador o dispositivo Android
 ```
 
@@ -75,11 +79,12 @@ Flutter ni Firebase.
 
 ```
 lib/
-├── app.dart                     # RepositoryProvider + BlocProvider + MaterialApp
+├── app.dart                     # RepositoryProvider + BlocProvider + MaterialApp.router
 ├── main.dart                    # binding → preferencias → Firebase → runApp
 ├── firebase_options.dart        # plantilla (la reemplaza flutterfire configure)
 ├── core/
 │   ├── config/                  # FirebaseStatus, FirebaseBootstrap
+│   ├── router/                  # AppRoutes, AppRouter (redirect), GoRouterRefreshStream
 │   ├── theme/                   # ThemeState, ThemeCubit, ThemePreferences, AppTheme
 │   └── utils/                   # MoneyFormat, formatShortDate
 ├── features/auth/              # Sesión 3 — autenticación
@@ -92,9 +97,13 @@ lib/
 │   │   └── repositories/       # FirebaseAuthRepository, InMemoryAuthRepository
 │   └── presentation/
 │       ├── blocs/auth/         # AuthBloc, AuthEvent, AuthState
-│       ├── pages/              # AuthGate, LoginPage, RegisterPage
+│       ├── pages/              # LoginPage, RegisterPage
 │       ├── utils/              # AuthValidators
 │       └── widgets/            # AuthScaffold, AuthFormField
+├── features/navigation/        # Sesión 4 — navegación protegida
+│   └── presentation/
+│       ├── pages/              # SplashPage, ProfilePage, RouteErrorPage
+│       └── widgets/            # ShellScaffold (NavigationBar con dos ramas)
 └── features/wallet/
     ├── domain/
     │   ├── entities/            # Movement, WalletSummary (Equatable; cálculo del saldo)
@@ -104,7 +113,7 @@ lib/
     └── presentation/
         ├── blocs/movements/     # MovementsBloc, MovementsEvent, MovementsState
         ├── cubits/              # PrivacyCubit (saldo privado)
-        ├── pages/               # WalletHomePage (BlocBuilder + switch exhaustivo)
+        ├── pages/               # WalletHomePage, MovementDetailPage (ruta /movement/:id)
         └── widgets/             # BalanceCard, MovementTile, FirebaseStatusCard,
                                  #   SeedColorSelector
 ```
@@ -200,10 +209,11 @@ las contraseñas viven en memoria solo para la demo del taller.
 **Estados** (`auth_state.dart`): `AuthInitial`, `AuthLoading`,
 `AuthAuthenticated(user, {message})`, `AuthUnauthenticated({message})`.
 
-El `AuthGate` escucha el stream `authStateChanges()` con `emit.forEach`, de modo que
-la **sesión persiste** entre reinicios: Firebase la restaura y el gate decide entre
-la pantalla de acceso y la billetera. `AuthLoading` no desmonta el formulario
-(`buildWhen: current is! AuthLoading`).
+El `AuthBloc` escucha el stream `authStateChanges()` con `emit.forEach`, de modo que
+la **sesión persiste** entre reinicios: Firebase la restaura y el estado decide entre
+la pantalla de acceso y la billetera. Desde la Sesión 4 esa decisión la ejecuta el
+**guardián `redirect` de GoRouter** (ver más abajo), no una pantalla intermedia.
+`AuthLoading` no desmonta el formulario: el `redirect` conserva la ruta actual.
 
 ### Errores de Firebase → mensajes estables
 
@@ -224,11 +234,11 @@ la pantalla de acceso y la billetera. `AuthLoading` no desmonta el formulario
 `user-not-found` y `wrong-password` comparten el mismo mensaje a propósito: no se
 enumeran cuentas (recomendación de OWASP).
 
-### Verificación de D2 parcial
+### Verificación de D2 parcial (Sesión 3)
 
 - [x] Registro, acceso y cierre funcionan con Firebase real o modo local.
 - [x] La sesión persiste al reiniciar la app.
-- [x] `AuthGate` muestra login o billetera según el estado.
+- [x] El estado de `AuthBloc` decide login o billetera.
 - [x] Los errores tienen mensajes comprensibles.
 - [x] Existen pruebas del bloc y de widget.
 - [x] `flutter analyze` y `flutter test` en verde.
@@ -247,12 +257,96 @@ restaura la sesión de forma segura en el dispositivo; duplicar el token en la a
 sería una segunda fuente de verdad que puede quedar desincronizada y amplía la
 superficie de ataque. La app solo observa `authStateChanges()`.
 
+## Navegación protegida con GoRouter (Sesión 4 · cierre de D2)
+
+La Sesión 4 reemplaza la navegación imperativa por una **navegación declarativa**
+con `go_router`. El enrutador (`core/router/app_router.dart`) se crea una vez en un
+`State` —no en `build`, para no perder la pila al cambiar el tema— y se monta en
+`MaterialApp.router`.
+
+### Tabla de rutas
+
+| Ruta | Nombre | Pantalla | Acceso |
+|------|--------|----------|--------|
+| `/splash` | `splash` | `SplashPage` | pública (transitoria) |
+| `/login` | `login` | `LoginPage` | pública |
+| `/register` | `register` | `RegisterPage` | pública |
+| `/home` | `home` | `WalletHomePage` (rama del *shell*) | privada |
+| `/profile` | `profile` | `ProfilePage` (rama del *shell*) | privada |
+| `/movement/:id` | `movementDetail` | `MovementDetailPage` | privada · parámetro de ruta |
+
+Las rutas se centralizan en `AppRoutes` (sin cadenas mágicas en las pantallas). El
+nombre se usa con `goNamed`/`pushNamed`; `/movement/:id` recibe el `id` por
+`state.pathParameters['id']`.
+
+### Guardián de sesión (`redirect`)
+
+El `redirect` es la **única autoridad de acceso**. Se reevalúa en cada emisión del
+`AuthBloc` gracias a `GoRouterRefreshStream` (un `Listenable` que envuelve
+`authBloc.stream`):
+
+| Estado de `AuthBloc` | Decisión |
+|----------------------|----------|
+| `AuthInitial` | va a `/splash` |
+| `AuthLoading` | conserva la ruta actual (el botón del formulario muestra la carga) |
+| `AuthAuthenticated` | si está en `/splash`, `/login` o `/register` → `/home`; si no, se queda |
+| `AuthUnauthenticated` | si intenta una ruta privada → `/login`; si no, se queda |
+
+No se redirige a la misma ruta ni se crean bucles: cada estado tiene una salida.
+
+### Matriz de accesos
+
+| Estado | `/login` | `/register` | `/home` | `/profile` | `/movement/tx-001` | Ruta inválida |
+|--------|----------|-------------|---------|------------|--------------------|---------------|
+| Sin sesión | Permitido | Permitido | → login | → login | → login | Error |
+| Con sesión | → home | → home | Permitido | Permitido | Permitido | Error |
+| Sesión expirada | → login | → login | → login | → login | → login | Error |
+
+### `go` vs `push` vs `pop`
+
+- **`go`** reemplaza la ubicación (cambia de sección). El guardián y el *shell* usan
+  `go`/`goBranch`.
+- **`push`** apila una pantalla encima (login → registro; billetera → detalle), de
+  modo que el botón atrás la cierra.
+- **`pop`** vuelve a la pantalla anterior de la pila (registro y detalle).
+
+El registro no se cierra a mano al autenticarse: la redirección de sesión lo
+reemplaza. El *shell* usa `StatefulNavigationShell`, que **conserva el estado de
+cada pestaña** (billetera y perfil) al cambiar de rama.
+
+### Página de error
+
+`errorBuilder` muestra `RouteErrorPage` cuando ninguna ruta coincide. Explica el
+problema y ofrece volver al inicio o al acceso; no muestra trazas internas.
+
+### Cinco pruebas de navegación (`test/navigation_test.dart`)
+
+Montan la app real con `FakeAuthRepository` y navegan por URL con
+`GoRouter.of(context)`:
+
+1. sin sesión, una ruta privada (`/home`) redirige al login;
+2. con sesión, `/login` redirige a la billetera;
+3. el cierre de sesión desde el perfil vuelve al login;
+4. el detalle recibe el identificador por parámetro de ruta (`/movement/tx-001`);
+5. una ruta inexistente muestra la página de error.
+
+### Verificación de D2 (cierre)
+
+- [x] `go_router` declarado en `pubspec.yaml` y rutas nombradas en `AppRoutes`.
+- [x] Rutas protegidas con `redirect` (matriz de accesos).
+- [x] `refreshListenable` conectado al `AuthBloc`.
+- [x] `MaterialApp.router` estable (enrutador creado en un `State`).
+- [x] *Shell* con navegación inferior y dos ramas con estado.
+- [x] Detalle con parámetro y página de error.
+- [x] Cinco pruebas de navegación; suite completa (71) y `flutter analyze` en verde.
+
 ## Pruebas
 
-64 pruebas en `test/`:
+71 pruebas en `test/`:
 
 | Archivo | Qué verifica |
 |---------|--------------|
+| `navigation_test.dart` | navegación de la Sesión 4: guardián de sesión (ruta privada → login, login → billetera), cierre desde el perfil, detalle con parámetro de ruta y página de error |
 | `movements_bloc_test.dart` | pruebas del bloc: estado inicial, alta, edición, baja, no-emisión, limpieza, guardado visible, filtro por tipo y caminos de error (lectura, alta, baja) |
 | `movements_state_test.dart` | 5 pruebas de igualdad por valor de entidades y estados |
 | `wallet_home_page_test.dart` | vistas de éxito, privacidad, error de carga y SnackBar de fallo de alta |
@@ -285,3 +379,5 @@ Las tres pruebas obligatorias del D1 (estado inicial, alta y baja) están en
 - Dart Team. *Class modifiers* — https://dart.dev/language/class-modifiers
 - Google. *Add Firebase to your Flutter app* — https://firebase.google.com/docs/flutter/setup
 - Flutter Team. *Testing Flutter apps* — https://docs.flutter.dev/testing/overview
+- Flutter Team. *go_router*, *Navigation and routing*, *Deep linking* — https://pub.dev/packages/go_router · https://docs.flutter.dev/ui/navigation
+- OWASP Foundation. *Authentication cheat sheet* — https://cheatsheetseries.owasp.org

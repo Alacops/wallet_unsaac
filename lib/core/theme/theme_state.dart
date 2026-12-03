@@ -18,9 +18,9 @@ class ThemeState extends Equatable {
   bool get isDark => mode == ThemeMode.dark;
 
   ThemeState copyWith({ThemeMode? mode, Color? seedColor}) => ThemeState(
-        mode: mode ?? this.mode,
-        seedColor: seedColor ?? this.seedColor,
-      );
+    mode: mode ?? this.mode,
+    seedColor: seedColor ?? this.seedColor,
+  );
 
   @override
   List<Object?> get props => [mode, seedColor];

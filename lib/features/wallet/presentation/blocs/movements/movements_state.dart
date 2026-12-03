@@ -50,12 +50,12 @@ final class MovementsReady extends MovementsState {
   /// Movimientos que se muestran según el [filter]. El resumen y el saldo se
   /// calculan siempre sobre todos los movimientos (Reto 4).
   List<Movement> get visibleMovements => switch (filter) {
-        MovementFilter.all => summary.movements,
-        MovementFilter.income =>
-          summary.movements.where((movement) => movement.isIncome).toList(),
-        MovementFilter.expense =>
-          summary.movements.where((movement) => !movement.isIncome).toList(),
-      };
+    MovementFilter.all => summary.movements,
+    MovementFilter.income =>
+      summary.movements.where((movement) => movement.isIncome).toList(),
+    MovementFilter.expense =>
+      summary.movements.where((movement) => !movement.isIncome).toList(),
+  };
 
   MovementsReady copyWith({
     WalletSummary? summary,

@@ -154,10 +154,7 @@ class _BalanceMetric extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                label,
-                style: TextStyle(color: mutedColor, fontSize: 12),
-              ),
+              Text(label, style: TextStyle(color: mutedColor, fontSize: 12)),
               const SizedBox(height: 2),
               FittedBox(
                 fit: BoxFit.scaleDown,

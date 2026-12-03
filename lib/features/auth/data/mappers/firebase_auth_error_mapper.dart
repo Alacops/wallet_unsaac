@@ -12,8 +12,7 @@ AuthException mapFirebaseAuthException(FirebaseAuthException error) {
     'user-disabled' => AuthFailureReason.userDisabled,
     'user-not-found' ||
     'wrong-password' ||
-    'invalid-credential' =>
-      AuthFailureReason.invalidCredentials,
+    'invalid-credential' => AuthFailureReason.invalidCredentials,
     'email-already-in-use' => AuthFailureReason.emailAlreadyInUse,
     'weak-password' => AuthFailureReason.weakPassword,
     'operation-not-allowed' => AuthFailureReason.operationNotAllowed,

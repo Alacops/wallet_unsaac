@@ -10,12 +10,12 @@ import 'package:wallet_unsaac/core/theme/theme_state.dart';
 /// Reto 4: expone [setSeedColor] para cambiar el color semilla.
 class ThemeCubit extends Cubit<ThemeState> {
   ThemeCubit(this._preferences)
-      : super(
-          ThemeState(
-            mode: _preferences.loadMode(),
-            seedColor: _preferences.loadSeedColor(),
-          ),
-        );
+    : super(
+        ThemeState(
+          mode: _preferences.loadMode(),
+          seedColor: _preferences.loadSeedColor(),
+        ),
+      );
 
   final ThemePreferences _preferences;
 
