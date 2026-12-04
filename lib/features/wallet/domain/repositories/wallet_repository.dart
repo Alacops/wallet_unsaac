@@ -49,6 +49,16 @@ abstract interface class WalletRepository {
   /// y el [id] no se pierde, de modo que la papelera se puede reconstruir.
   Future<WalletSummary> softDelete(String movementId);
 
+  /// Restaura un movimiento de la papelera (Sesión 6 · Reto 3): borra la marca
+  /// `deletedAt`, de modo que vuelve a la lista activa sin perder su [id] ni su
+  /// historial. Devuelve el resumen resultante; es idempotente.
+  Future<WalletSummary> restore(String movementId);
+
+  /// Lee los movimientos que viven en la papelera (Sesión 6 · Reto 3): los que
+  /// tienen `deletedAt`. Es una lectura puntual: la pantalla de papelera la
+  /// vuelve a pedir después de restaurar.
+  Future<List<Movement>> loadTrash();
+
   /// Vacía el historial y devuelve el resumen resultante.
   Future<WalletSummary> clearMovements();
 }

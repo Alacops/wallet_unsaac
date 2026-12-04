@@ -23,6 +23,13 @@ Aplicativo de finanzas personales para Android del curso *Desarrollo de Software
   reactivo** (`watchSummary()` con `snapshots()`). Incluye los **tres retos**:
   consulta por rango (`watchMonth`), borrado lógico (`deletedAt`) y auditoría
   (`createdAt`/`updatedAt`/`createdBy` protegidos por reglas).
+- **Sesión 6 (cierre de D3):** **CRUD reactivo y estados de interfaz**. El
+  `MovementsBloc` pasa a **leer con el stream** (`watchSummary()` + `emit.forEach`),
+  un **formulario modal** (`MovementFormSheet`) da de alta y edita con validación,
+  la baja es **con confirmación**, la lista usa `ListView.builder` con `ValueKey` y
+  se completan los **cuatro estados** (carga, vacío, datos y error). Incluye los
+  **tres retos**: **edición optimista con rollback**, **búsqueda por texto** y
+  **papelera con restauración**.
 
 - **Autor:** 021501@unsaac.edu.pe
 - **Docente:** Mtro. Ing. Yover Collantes Valer
@@ -32,7 +39,7 @@ Aplicativo de finanzas personales para Android del curso *Desarrollo de Software
 
 ```
 flutter analyze   →  No issues found!
-flutter test      →  +79: All tests passed!
+flutter test      →  +87: All tests passed!
 ```
 
 ## Entorno
@@ -52,7 +59,7 @@ Dependencias del flujo: `flutter_bloc`, `equatable`, `firebase_core`, `firebase_
 ```bash
 flutter pub get      # instalar dependencias
 flutter analyze      # análisis estático (debe salir "No issues found!")
-flutter test         # 79 pruebas (dominio, blocs, Cubits, widgets, navegación y Firestore)
+flutter test         # 87 pruebas (dominio, blocs, Cubits, widgets, navegación, Firestore y CRUD reactivo)
 flutter run          # ejecutar en emulador o dispositivo Android
 ```
 
@@ -120,11 +127,11 @@ lib/
     │   ├── mappers/             # MovementFirestoreMapper (Movement ↔ documento)  ← S5
     │   └── repositories/        # InMemoryWalletRepository, FirestoreWalletRepository  ← S5
     └── presentation/
-        ├── blocs/movements/     # MovementsBloc, MovementsEvent, MovementsState
+        ├── blocs/movements/     # MovementsBloc (reactivo), MovementsEvent, MovementsState, MovementFilter
         ├── cubits/              # PrivacyCubit (saldo privado)
-        ├── pages/               # WalletHomePage, MovementDetailPage (ruta /movement/:id)
-        └── widgets/             # BalanceCard, MovementTile, FirebaseStatusCard,
-                                 #   SeedColorSelector
+        ├── pages/               # WalletHomePage, MovementDetailPage (/movement/:id), TrashPage (/trash)  ← S6
+        └── widgets/             # BalanceCard, MovementTile, MovementFormSheet (alta/edición)  ← S6,
+                                 #   FirebaseStatusCard, SeedColorSelector
 ```
 
 ## Flujo BLoC de movimientos
@@ -133,9 +140,14 @@ lib/
 
 | Evento | Intención |
 |--------|-----------|
-| `MovementsStarted` | pedir la carga inicial del resumen |
+| `MovementsStarted` | suscribirse a `watchSummary()` (lectura reactiva, S6) |
 | `MovementAdded(movement)` | registrar un movimiento nuevo |
+| `MovementUpdated(movement)` | editar un movimiento (optimista, Reto 1) |
 | `MovementRemoved(movementId)` | eliminar un movimiento por id (idempotente) |
+| `MovementTrashed(movementId)` | enviar a la papelera (borrado lógico, Reto 3) |
+| `MovementRestored(movementId)` | restaurar desde la papelera (Reto 3) |
+| `MovementsFilterChanged(filter)` | filtrar la lista por tipo (solo vista) |
+| `MovementsSearchChanged(query)` | buscar por título o categoría (solo vista, Reto 2) |
 | `MovementsCleared` | vaciar el historial |
 
 **Estados** (`movements_state.dart`, jerarquía sellada y exclusiva):
@@ -408,9 +420,10 @@ consola de Firebase (`permission-denied`): es la evidencia central de D3.
 ### Repositorio reactivo e índices
 
 `watchSummary()` devuelve `Stream<WalletSummary>` apoyado en `snapshots()`, ordenado
-por `date` descendente; `loadSummary()` sigue existiendo para una lectura puntual (es
-la que consume el `MovementsBloc`, dueño del estado; la integración plena del CRUD
-reactivo en el bloc corresponde a la Sesión 6). El **índice compuesto** de ejemplo
+por `date` descendente; `loadSummary()` sigue existiendo para una lectura puntual (la
+usa, por ejemplo, la papelera con `loadTrash()`). Desde la **Sesión 6** el
+`MovementsBloc` consume el stream con `emit.forEach` (ver más abajo). El **índice
+compuesto** de ejemplo
 (`type` ASC + `date` DESC) se declara en `firestore.indexes.json`; `watchMonth` usa un
 rango sobre `date` que resuelve el índice de un solo campo. La **caché** de Firestore
 acelera la lectura sin conexión, pero **no reemplaza a las reglas**: estas se evalúan
@@ -436,18 +449,73 @@ en el servidor.
 - [x] Aislamiento probado con dos usuarios (simulador).
 - [x] Ocho pruebas nuevas; suite completa (79) y `flutter analyze` en verde.
 
+## CRUD reactivo y estados de interfaz (Sesión 6 · cierre de D3)
+
+La Sesión 6 completa el ciclo **alta → lectura → edición → baja** sobre la lectura
+reactiva de la Sesión 5. El cambio de fondo es que el `MovementsBloc` deja de leer
+de forma puntual y pasa a **suscribirse al stream**:
+
+```dart
+// MovementsStarted
+emit(const MovementsLoading());
+await emit.forEach<WalletSummary>(
+  repository.watchSummary(),
+  onData: (summary) => MovementsReady(summary, filter: ..., query: ...),
+  onError: (_, _) => const MovementsFailure(loadFailureMessage),
+);
+```
+
+El **stream es la fuente de verdad**: cuando Firestore (o el repositorio en memoria)
+confirma un cambio, la lista se actualiza sola. Las escrituras solo envían la
+intención; el resumen vuelve por el stream.
+
+### Formulario, lista y confirmación
+
+- **`MovementFormSheet`** es una hoja modal (`showModalBottomSheet` con
+  `isScrollControlled`) que sirve para **alta y edición**. Valida título (1–120),
+  categoría y monto (> 0); al guardar **devuelve un `Movement`** y la pantalla decide
+  si envía `MovementAdded` o `MovementUpdated`. No conoce el bloc.
+- **Baja con confirmación:** el botón de cada fila abre un `AlertDialog`; solo al
+  confirmar se envía el evento. La baja es a la **papelera** (borrado lógico), así que
+  el diálogo aclara que se puede restaurar.
+- **Lista eficiente:** `ListView.builder` con una `ValueKey('movement_<id>')` por fila,
+  de modo que Flutter conserva el estado correcto al editar o reordenar.
+- **Cuatro estados distinguibles:** carga (`CircularProgressIndicator`), **vacío**
+  (tarjeta con acción «Nuevo»), **datos** (lista + saldo) y **error** (`_ErrorView`
+  con reintento). El fallo de una escritura no reemplaza la lista: muestra un `SnackBar`.
+
+### Los tres retos (Sesión 6)
+
+| Reto | Nivel | Qué agrega |
+|------|-------|-----------|
+| 1 · Edición optimista | Intermedio | `_onUpdated` refleja el cambio en la lista **de inmediato**, envía la escritura y **revierte** al resumen anterior con un mensaje si el repositorio falla; prueba de rollback |
+| 2 · Búsqueda y filtro | Intermedio | `query` en `MovementsReady` + evento `MovementsSearchChanged`; `visibleMovements` filtra por texto (título/categoría) **y** por tipo sin tocar el saldo; `TextField` de búsqueda sobre el `SegmentedButton` |
+| 3 · Papelera y restauración | Avanzado | `restore` y `loadTrash` en el contrato y las dos implementaciones; `MovementTrashed`/`MovementRestored`; `TrashPage` (ruta `/trash`) lista los borrados y los restaura; el ciclo conserva el `id` |
+
+### Verificación de D3 (cierre · Sesión 6)
+
+- [x] CRUD por usuario completo (alta, edición, baja y restauración).
+- [x] Lectura reactiva en el bloc (`watchSummary` + `emit.forEach`).
+- [x] Formulario de alta/edición validado (hoja modal).
+- [x] Baja con confirmación; papelera con restauración (Reto 3).
+- [x] Lista con `ListView.builder` y `ValueKey`; saldo en el dominio.
+- [x] Cuatro estados de interfaz (carga, vacío, datos y error).
+- [x] Reglas verificadas con aislamiento por `uid` (simulador, S5).
+- [x] Pruebas del bloc y del formulario; suite completa (87) y `flutter analyze` en verde.
+
 ## Pruebas
 
-79 pruebas en `test/`:
+87 pruebas en `test/`:
 
 | Archivo | Qué verifica |
 |---------|--------------|
 | `movement_firestore_mapper_test.dart` | mapper de la Sesión 5: `toMap` convierte la fecha en `Timestamp` y omite los campos nulos, `fromMap` reconstruye el `id` y usa valores seguros, y conserva borrado lógico y auditoría |
 | `in_memory_wallet_repository_test.dart` | repositorio reactivo: `watchSummary` emite el estado inicial y los cambios, `watchMonth` filtra por mes (Reto 1) y `softDelete` oculta sin borrar (Reto 2) |
 | `navigation_test.dart` | navegación de la Sesión 4: guardián de sesión (ruta privada → login, login → billetera), cierre desde el perfil, detalle con parámetro de ruta y página de error |
-| `movements_bloc_test.dart` | pruebas del bloc: estado inicial, alta, edición, baja, no-emisión, limpieza, guardado visible, filtro por tipo y caminos de error (lectura, alta, baja) |
+| `movements_bloc_test.dart` | pruebas del bloc: estado inicial, alta, edición, baja, no-emisión, limpieza, guardado visible, filtro por tipo, caminos de error y, de la Sesión 6, **lectura reactiva**, **edición optimista con rollback** (Reto 1), **búsqueda** (Reto 2) y **papelera/restauración** (Reto 3) |
+| `movement_form_test.dart` | Sesión 6: el estado vacío ofrece crear, el formulario modal da de alta y actualiza la lista, y no se cierra si falta el título (validación) |
 | `movements_state_test.dart` | 5 pruebas de igualdad por valor de entidades y estados |
-| `wallet_home_page_test.dart` | vistas de éxito, privacidad, error de carga y SnackBar de fallo de alta |
+| `wallet_home_page_test.dart` | vistas de éxito, privacidad, error de carga y SnackBar de fallo de alta desde el formulario |
 | `auth/auth_bloc_test.dart` | pruebas del `AuthBloc`: inicial, sesión persistida, acceso, error, registro, cierre (limpio y fallido) y los retos 1-3 (recuperación, perfil y expiración) |
 | `auth/auth_widget_test.dart` | validación del formulario, acceso correcto abre la billetera, fallo muestra el mensaje, el registro exige confirmación y la sesión expirada vuelve al login |
 | `auth/auth_validators_test.dart`, `auth/auth_error_mapper_test.dart` | validaciones de correo/contraseña y traducción de códigos de Firebase |

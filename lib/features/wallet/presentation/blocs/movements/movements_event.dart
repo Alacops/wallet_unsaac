@@ -65,3 +65,35 @@ final class MovementsFilterChanged extends MovementsEvent {
   @override
   List<Object?> get props => [filter];
 }
+
+/// Pide cambiar el texto de búsqueda (Sesión 6 · Reto 2). No toca el
+/// repositorio: filtra la lista visible por título o categoría.
+final class MovementsSearchChanged extends MovementsEvent {
+  const MovementsSearchChanged(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
+/// Pide enviar un movimiento a la papelera (Sesión 6 · Reto 3): borrado lógico.
+/// Desaparece de la lista pero se puede restaurar sin perder el [movementId].
+final class MovementTrashed extends MovementsEvent {
+  const MovementTrashed(this.movementId);
+
+  final String movementId;
+
+  @override
+  List<Object?> get props => [movementId];
+}
+
+/// Pide restaurar un movimiento de la papelera (Sesión 6 · Reto 3).
+final class MovementRestored extends MovementsEvent {
+  const MovementRestored(this.movementId);
+
+  final String movementId;
+
+  @override
+  List<Object?> get props => [movementId];
+}

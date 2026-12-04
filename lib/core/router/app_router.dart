@@ -14,6 +14,7 @@ import 'package:wallet_unsaac/features/navigation/presentation/pages/route_error
 import 'package:wallet_unsaac/features/navigation/presentation/pages/splash_page.dart';
 import 'package:wallet_unsaac/features/navigation/presentation/widgets/shell_scaffold.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/movement_detail_page.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/pages/trash_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
 
 /// Configuración declarativa de rutas y guardián de sesión.
@@ -96,6 +97,11 @@ class AppRouter {
         name: AppRoutes.movementDetailName,
         builder: (context, state) =>
             MovementDetailPage(id: state.pathParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: AppRoutes.trash,
+        name: AppRoutes.trashName,
+        builder: (context, state) => const TrashPage(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>

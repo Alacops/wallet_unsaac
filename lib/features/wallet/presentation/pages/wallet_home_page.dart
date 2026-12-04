@@ -21,16 +21,70 @@ import 'package:wallet_unsaac/features/wallet/presentation/cubits/privacy_state.
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/identity_header.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_form_sheet.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/seed_color_selector.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/unsaac_logo.dart';
+
+/// Abre la hoja modal de alta o edición. Si el usuario guarda, envía el evento
+/// correcto al bloc: [MovementAdded] en alta, [MovementUpdated] en edición
+/// (Sesión 6, Pasos 7 y 8). El formulario no conoce el bloc: devuelve un
+/// [Movement] y la pantalla decide la intención.
+Future<void> _openMovementForm(
+  BuildContext context, {
+  Movement? movement,
+}) async {
+  final bloc = context.read<MovementsBloc>();
+  final result = await showModalBottomSheet<Movement>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => MovementFormSheet(movement: movement),
+  );
+  if (result == null) return;
+  bloc.add(
+    movement == null ? MovementAdded(result) : MovementUpdated(result),
+  );
+}
+
+/// Confirma antes de enviar un movimiento a la papelera (Sesión 6, Paso 10 ·
+/// Reto 3). El borrado es lógico: se puede restaurar desde la papelera, así que
+/// el diálogo lo aclara en vez de advertir que es irreversible.
+Future<void> _confirmTrash(BuildContext context, Movement movement) async {
+  final bloc = context.read<MovementsBloc>();
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Enviar a la papelera'),
+      content: Text(
+        'Se enviará «${movement.title}» a la papelera. '
+        'Podrás restaurarlo después.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('trash_confirm'),
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('Enviar'),
+        ),
+      ],
+    ),
+  );
+  if ((confirmed ?? false) && context.mounted) {
+    bloc.add(MovementTrashed(movement.id));
+  }
+}
 
 /// Pantalla principal de Wallet UNSAAC.
 ///
 /// El flujo de movimientos lo gobierna [MovementsBloc]: la pantalla no calcula
 /// saldos ni habla directamente con el repositorio, solo envía eventos y pinta
-/// estados. La privacidad la gobierna [PrivacyCubit]; el tema y el color
-/// semilla, [ThemeCubit].
+/// estados. Desde la Sesión 6 el alta y la edición usan una hoja modal
+/// ([MovementFormSheet]) y el borrado es lógico (papelera, Reto 3).
 class WalletHomePage extends StatelessWidget {
   const WalletHomePage({super.key, required this.firebaseStatus});
 
@@ -60,10 +114,24 @@ class WalletHomePage extends StatelessWidget {
         ),
         actions: const [
           _ProfileButton(),
+          _TrashButton(),
           _ClearHistoryButton(),
           _ThemeModeButton(),
           SizedBox(width: 8),
         ],
+      ),
+      floatingActionButton: BlocBuilder<MovementsBloc, MovementsState>(
+        buildWhen: (previous, current) =>
+            (previous is MovementsReady) != (current is MovementsReady),
+        builder: (context, state) {
+          if (state is! MovementsReady) return const SizedBox.shrink();
+          return FloatingActionButton.extended(
+            key: const Key('add_movement'),
+            onPressed: () => _openMovementForm(context),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Nuevo'),
+          );
+        },
       ),
       body: BlocListener<MovementsBloc, MovementsState>(
         // Reto 3: solo reacciona a un error nuevo sobre una lista visible.
@@ -89,9 +157,8 @@ class WalletHomePage extends StatelessWidget {
             );
         },
         child: BlocBuilder<MovementsBloc, MovementsState>(
-          // Reto 4: un cambio de solo-filtro no reconstruye la pantalla. La
-          // tarjeta de saldo y las acciones no dependen del filtro; el
-          // BlocSelector interno reconstruye únicamente la lista.
+          // Un cambio de solo-filtro o de solo-búsqueda no reconstruye toda la
+          // pantalla: eso lo hace la sección de movimientos internamente.
           buildWhen: (previous, current) {
             if (previous is MovementsReady && current is MovementsReady) {
               return previous.summary != current.summary ||
@@ -152,6 +219,20 @@ class _ThemeModeButton extends StatelessWidget {
           onPressed: () => context.read<ThemeCubit>().toggle(),
         );
       },
+    );
+  }
+}
+
+/// Botón del AppBar que abre la papelera (Reto 3).
+class _TrashButton extends StatelessWidget {
+  const _TrashButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'Papelera',
+      icon: const Icon(Icons.delete_outline_rounded),
+      onPressed: () => context.pushNamed(AppRoutes.trashName),
     );
   }
 }
@@ -313,36 +394,6 @@ class _SummaryView extends StatelessWidget {
   final bool isSaving;
   final FirebaseStatus firebaseStatus;
 
-  /// Construye un movimiento de demostración con un identificador único y lo
-  /// envía al bloc con [MovementAdded]. En un producto real, el identificador
-  /// lo genera el backend o un UUID.
-  void _addDemoMovement(BuildContext context, MovementType type) {
-    final now = DateTime.now();
-    final isIncome = type == MovementType.income;
-    final movement = Movement(
-      id: 'tx-${now.microsecondsSinceEpoch}',
-      title: isIncome ? 'Ingreso de demostración' : 'Egreso de demostración',
-      category: isIncome ? 'Ingreso extra' : 'Alimentación',
-      amount: isIncome ? 150 : 25.50,
-      type: type,
-      date: now,
-    );
-    context.read<MovementsBloc>().add(MovementAdded(movement));
-  }
-
-  /// Abre un formulario mínimo (título y monto) para editar el movimiento y,
-  /// si el usuario guarda, envía [MovementUpdated] con el mismo id (Reto 1).
-  Future<void> _editMovement(BuildContext context, Movement movement) async {
-    final bloc = context.read<MovementsBloc>();
-    final edited = await showDialog<Movement>(
-      context: context,
-      builder: (_) => _EditMovementDialog(movement: movement),
-    );
-    if (edited != null) {
-      bloc.add(MovementUpdated(edited));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -355,7 +406,7 @@ class _SummaryView extends StatelessWidget {
             await bloc.stream.firstWhere((state) => state is! MovementsLoading);
           },
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
             children: [
               const IdentityHeader(),
               const SizedBox(height: 16),
@@ -368,28 +419,6 @@ class _SummaryView extends StatelessWidget {
                 summary: summary,
                 hideBalance: privacy.hidden,
                 onTogglePrivacy: () => context.read<PrivacyCubit>().toggle(),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: () =>
-                          _addDemoMovement(context, MovementType.income),
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Ingreso'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () =>
-                          _addDemoMovement(context, MovementType.expense),
-                      icon: const Icon(Icons.remove_rounded),
-                      label: const Text('Egreso'),
-                    ),
-                  ),
-                ],
               ),
               const SizedBox(height: 28),
               Row(
@@ -430,70 +459,7 @@ class _SummaryView extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              // Reto 4: solo esta región se reconstruye al cambiar el filtro.
-              BlocSelector<MovementsBloc, MovementsState, MovementFilter>(
-                selector: (state) =>
-                    state is MovementsReady ? state.filter : MovementFilter.all,
-                builder: (context, filter) {
-                  final visible = switch (filter) {
-                    MovementFilter.all => summary.movements,
-                    MovementFilter.income =>
-                      summary.movements
-                          .where((movement) => movement.isIncome)
-                          .toList(),
-                    MovementFilter.expense =>
-                      summary.movements
-                          .where((movement) => !movement.isIncome)
-                          .toList(),
-                  };
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SegmentedButton<MovementFilter>(
-                        segments: const [
-                          ButtonSegment(
-                            value: MovementFilter.all,
-                            label: Text('Todos'),
-                          ),
-                          ButtonSegment(
-                            value: MovementFilter.income,
-                            label: Text('Ingresos'),
-                          ),
-                          ButtonSegment(
-                            value: MovementFilter.expense,
-                            label: Text('Egresos'),
-                          ),
-                        ],
-                        selected: {filter},
-                        onSelectionChanged: (selection) => context
-                            .read<MovementsBloc>()
-                            .add(MovementsFilterChanged(selection.first)),
-                      ),
-                      const SizedBox(height: 12),
-                      if (summary.isEmpty)
-                        const _EmptyMovements()
-                      else if (visible.isEmpty)
-                        const _NoMovementsForFilter()
-                      else
-                        for (final movement in visible) ...[
-                          MovementTile(
-                            movement: movement,
-                            hideAmount: privacy.hidden,
-                            onTap: () => context.pushNamed(
-                              AppRoutes.movementDetailName,
-                              pathParameters: {'id': movement.id},
-                            ),
-                            onEdit: () => _editMovement(context, movement),
-                            onDelete: () => context.read<MovementsBloc>().add(
-                              MovementRemoved(movement.id),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                    ],
-                  );
-                },
-              ),
+              _MovementsSection(summary: summary, hideAmount: privacy.hidden),
               const SizedBox(height: 16),
               const SeedColorSelector(),
               const SizedBox(height: 20),
@@ -502,6 +468,131 @@ class _SummaryView extends StatelessWidget {
               const _AcademicFooter(),
             ],
           ),
+        );
+      },
+    );
+  }
+}
+
+/// Búsqueda (Reto 2), filtro por tipo (Reto 4) y lista de movimientos.
+///
+/// Es un [StatefulWidget] por el controlador del campo de búsqueda, que debe
+/// sobrevivir a las reconstrucciones para no perder el foco ni el texto. La
+/// lista se reconstruye con un [BlocBuilder] cuando cambia el resumen, el filtro
+/// o la búsqueda, y usa `ListView.builder` con una `ValueKey` por fila.
+class _MovementsSection extends StatefulWidget {
+  const _MovementsSection({required this.summary, required this.hideAmount});
+
+  final WalletSummary summary;
+  final bool hideAmount;
+
+  @override
+  State<_MovementsSection> createState() => _MovementsSectionState();
+}
+
+class _MovementsSectionState extends State<_MovementsSection> {
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<MovementsBloc, MovementsState>(
+      buildWhen: (previous, current) => current is MovementsReady,
+      builder: (context, state) {
+        final filter = state is MovementsReady
+            ? state.filter
+            : MovementFilter.all;
+        final visible = state is MovementsReady
+            ? state.visibleMovements
+            : widget.summary.movements;
+        final hasFilter = state is MovementsReady && state.hasActiveFilter;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const Key('movement_search'),
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Buscar por título o categoría',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Limpiar',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () {
+                          _searchController.clear();
+                          context.read<MovementsBloc>().add(
+                            const MovementsSearchChanged(''),
+                          );
+                          setState(() {});
+                        },
+                      ),
+                isDense: true,
+              ),
+              onChanged: (value) {
+                context.read<MovementsBloc>().add(
+                  MovementsSearchChanged(value),
+                );
+                setState(() {});
+              },
+            ),
+            const SizedBox(height: 12),
+            SegmentedButton<MovementFilter>(
+              segments: const [
+                ButtonSegment(value: MovementFilter.all, label: Text('Todos')),
+                ButtonSegment(
+                  value: MovementFilter.income,
+                  label: Text('Ingresos'),
+                ),
+                ButtonSegment(
+                  value: MovementFilter.expense,
+                  label: Text('Egresos'),
+                ),
+              ],
+              selected: {filter},
+              onSelectionChanged: (selection) => context
+                  .read<MovementsBloc>()
+                  .add(MovementsFilterChanged(selection.first)),
+            ),
+            const SizedBox(height: 12),
+            if (widget.summary.isEmpty)
+              const _EmptyMovements()
+            else if (visible.isEmpty)
+              _NoMovementsForFilter(filtered: hasFilter)
+            else
+              ListView.builder(
+                key: const Key('movements_list'),
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: visible.length,
+                itemBuilder: (context, index) {
+                  final movement = visible[index];
+                  return Padding(
+                    key: ValueKey('movement_${movement.id}'),
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: MovementTile(
+                      movement: movement,
+                      hideAmount: widget.hideAmount,
+                      onTap: () => context.pushNamed(
+                        AppRoutes.movementDetailName,
+                        pathParameters: {'id': movement.id},
+                      ),
+                      onEdit: () =>
+                          _openMovementForm(context, movement: movement),
+                      onDelete: () => _confirmTrash(context, movement),
+                    ),
+                  );
+                },
+              ),
+          ],
         );
       },
     );
@@ -582,105 +673,12 @@ class _AcademicFooter extends StatelessWidget {
   }
 }
 
-/// Formulario mínimo para editar un movimiento (Reto 1). Solo permite cambiar
-/// el título y el monto; el identificador, el tipo y la fecha no se tocan, de
-/// modo que `copyWith` nunca cambia el id.
-class _EditMovementDialog extends StatefulWidget {
-  const _EditMovementDialog({required this.movement});
-
-  final Movement movement;
-
-  @override
-  State<_EditMovementDialog> createState() => _EditMovementDialogState();
-}
-
-class _EditMovementDialogState extends State<_EditMovementDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _titleController;
-  late final TextEditingController _amountController;
-
-  @override
-  void initState() {
-    super.initState();
-    _titleController = TextEditingController(text: widget.movement.title);
-    _amountController = TextEditingController(
-      text: widget.movement.amount.toStringAsFixed(2),
-    );
-  }
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _amountController.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    final amount = double.parse(_amountController.text.replaceAll(',', '.'));
-    Navigator.of(context).pop(
-      widget.movement.copyWith(
-        title: _titleController.text.trim(),
-        amount: amount,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Editar movimiento'),
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: _titleController,
-              decoration: const InputDecoration(labelText: 'Título'),
-              textInputAction: TextInputAction.next,
-              validator: (value) => (value == null || value.trim().isEmpty)
-                  ? 'Escribe un título'
-                  : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _amountController,
-              decoration: const InputDecoration(
-                labelText: 'Monto',
-                prefixText: 'S/ ',
-              ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              validator: (value) {
-                final parsed = double.tryParse(
-                  (value ?? '').replaceAll(',', '.'),
-                );
-                if (parsed == null || parsed <= 0) {
-                  return 'Escribe un monto válido';
-                }
-                return null;
-              },
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(onPressed: _save, child: const Text('Guardar')),
-      ],
-    );
-  }
-}
-
-/// Mensaje cuando el filtro activo no tiene movimientos, pero sí hay otros
-/// (Reto 4). Distinto del historial totalmente vacío.
+/// Mensaje cuando no hay movimientos para el filtro o la búsqueda activos
+/// (Retos 2 y 4). Distinto del historial totalmente vacío.
 class _NoMovementsForFilter extends StatelessWidget {
-  const _NoMovementsForFilter();
+  const _NoMovementsForFilter({required this.filtered});
+
+  final bool filtered;
 
   @override
   Widget build(BuildContext context) {
@@ -694,7 +692,13 @@ class _NoMovementsForFilter extends StatelessWidget {
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: 12),
-            const Expanded(child: Text('No hay movimientos de este tipo.')),
+            Expanded(
+              child: Text(
+                filtered
+                    ? 'No hay movimientos que coincidan con la búsqueda.'
+                    : 'No hay movimientos de este tipo.',
+              ),
+            ),
           ],
         ),
       ),
@@ -708,6 +712,7 @@ class _EmptyMovements extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      key: const Key('empty_movements'),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -719,6 +724,14 @@ class _EmptyMovements extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const Text('Todavía no registraste movimientos.'),
+            const SizedBox(height: 4),
+            Text(
+              'Toca «Nuevo» para registrar tu primer movimiento.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       ),

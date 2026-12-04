@@ -34,45 +34,70 @@ final class MovementsLoading extends MovementsState {
 /// [errorMessage] es un mensaje transitorio cuando falla una operación de alta,
 /// edición o baja: la lista se conserva y la pantalla muestra un `SnackBar` en
 /// vez de reemplazar todo el contenido por una vista de error (Reto 3).
+///
+/// [filter] y [query] viven en la presentación: el saldo se calcula siempre
+/// sobre todos los movimientos, mientras que [visibleMovements] aplica el filtro
+/// por tipo (Reto 4) y la búsqueda por texto (Sesión 6 · Reto 2).
 final class MovementsReady extends MovementsState {
   const MovementsReady(
     this.summary, {
     this.isSaving = false,
     this.errorMessage,
     this.filter = MovementFilter.all,
+    this.query = '',
   });
 
   final WalletSummary summary;
   final bool isSaving;
   final String? errorMessage;
   final MovementFilter filter;
+  final String query;
 
-  /// Movimientos que se muestran según el [filter]. El resumen y el saldo se
-  /// calculan siempre sobre todos los movimientos (Reto 4).
-  List<Movement> get visibleMovements => switch (filter) {
-    MovementFilter.all => summary.movements,
-    MovementFilter.income =>
-      summary.movements.where((movement) => movement.isIncome).toList(),
-    MovementFilter.expense =>
-      summary.movements.where((movement) => !movement.isIncome).toList(),
-  };
+  /// Movimientos que se muestran según el [filter] por tipo y la búsqueda por
+  /// texto [query] (sobre título o categoría, sin distinguir mayúsculas). El
+  /// resumen y el saldo se calculan siempre sobre todos los movimientos.
+  List<Movement> get visibleMovements {
+    final byType = switch (filter) {
+      MovementFilter.all => summary.movements,
+      MovementFilter.income =>
+        summary.movements.where((movement) => movement.isIncome),
+      MovementFilter.expense =>
+        summary.movements.where((movement) => !movement.isIncome),
+    };
+    final term = query.trim().toLowerCase();
+    if (term.isEmpty) return byType.toList();
+    return byType
+        .where(
+          (movement) =>
+              movement.title.toLowerCase().contains(term) ||
+              movement.category.toLowerCase().contains(term),
+        )
+        .toList();
+  }
+
+  /// `true` cuando hay un filtro por tipo o un texto de búsqueda activos. Sirve
+  /// para distinguir «no hay resultados para el filtro» de «historial vacío».
+  bool get hasActiveFilter =>
+      filter != MovementFilter.all || query.trim().isNotEmpty;
 
   MovementsReady copyWith({
     WalletSummary? summary,
     bool? isSaving,
     String? errorMessage,
     MovementFilter? filter,
+    String? query,
   }) {
     return MovementsReady(
       summary ?? this.summary,
       isSaving: isSaving ?? this.isSaving,
       errorMessage: errorMessage ?? this.errorMessage,
       filter: filter ?? this.filter,
+      query: query ?? this.query,
     );
   }
 
   @override
-  List<Object?> get props => [summary, isSaving, errorMessage, filter];
+  List<Object?> get props => [summary, isSaving, errorMessage, filter, query];
 }
 
 /// La última operación falló; [message] es apto para mostrarse al usuario.

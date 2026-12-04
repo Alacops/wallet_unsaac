@@ -85,6 +85,37 @@ class InMemoryWalletRepository implements WalletRepository {
   }
 
   @override
+  Future<WalletSummary> restore(String movementId) async {
+    await _simulateNetwork();
+    final index = _movements.indexWhere((item) => item.id == movementId);
+    if (index != -1) {
+      // Reto 3: reconstruir el movimiento sin `deletedAt`. `copyWith` no puede
+      // volver un campo a null, así que se reemplaza por una copia explícita.
+      final movement = _movements[index];
+      _movements[index] = Movement(
+        id: movement.id,
+        title: movement.title,
+        category: movement.category,
+        amount: movement.amount,
+        type: movement.type,
+        date: movement.date,
+        createdAt: movement.createdAt,
+        updatedAt: movement.updatedAt,
+        createdBy: movement.createdBy,
+      );
+    }
+    return _emit();
+  }
+
+  @override
+  Future<List<Movement>> loadTrash() async {
+    await _simulateNetwork();
+    return List<Movement>.unmodifiable(
+      _movements.where((movement) => !movement.isActive),
+    );
+  }
+
+  @override
   Future<WalletSummary> clearMovements() async {
     await _simulateNetwork();
     _movements.clear();

@@ -48,6 +48,13 @@ class _FailingRepository implements WalletRepository {
       throw Exception('sin conexión');
 
   @override
+  Future<WalletSummary> restore(String movementId) async =>
+      throw Exception('sin conexión');
+
+  @override
+  Future<List<Movement>> loadTrash() async => throw Exception('sin conexión');
+
+  @override
   Future<WalletSummary> clearMovements() async =>
       throw Exception('sin conexión');
 }
@@ -94,6 +101,16 @@ class _AddFailingRepository implements WalletRepository {
   @override
   Future<WalletSummary> softDelete(String movementId) async =>
       throw Exception('sin conexión');
+
+  @override
+  Future<WalletSummary> restore(String movementId) async =>
+      throw Exception('sin conexión');
+
+  @override
+  Future<List<Movement>> loadTrash() async =>
+      WalletSummary(movements: _movements).movements
+          .where((movement) => !movement.isActive)
+          .toList();
 
   @override
   Future<WalletSummary> clearMovements() async =>
@@ -190,8 +207,20 @@ void main() {
 
     expect(find.text('Últimos movimientos'), findsOneWidget);
 
-    await tester.tap(find.text('Ingreso'));
-    await tester.pump(); // procesa el fallo de alta y el SnackBar
+    // Abre el formulario desde el FAB, lo completa y guarda (Sesión 6).
+    await tester.tap(find.byKey(const Key('add_movement')));
+    await tester.pumpAndSettle();
+    expect(find.text('Nueva transacción'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('movement_title')), 'Prueba');
+    await tester.enterText(
+      find.byKey(const Key('movement_category')),
+      'Varios',
+    );
+    await tester.enterText(find.byKey(const Key('movement_amount')), '10');
+    await tester.ensureVisible(find.byKey(const Key('movement_save')));
+    await tester.tap(find.byKey(const Key('movement_save')));
+    await tester.pumpAndSettle(); // cierra la hoja y procesa el fallo de alta
 
     expect(find.text(MovementsBloc.addFailureMessage), findsOneWidget);
     // La lista no se reemplaza por la vista de error de carga.

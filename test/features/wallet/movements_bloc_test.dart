@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
@@ -85,9 +87,59 @@ class _FailingRepository implements WalletRepository {
   }
 
   @override
+  Future<WalletSummary> restore(String movementId) async {
+    throw Exception('Servicio no disponible');
+  }
+
+  @override
+  Future<List<Movement>> loadTrash() async {
+    throw Exception('Servicio no disponible');
+  }
+
+  @override
   Future<WalletSummary> clearMovements() async {
     throw Exception('Servicio no disponible');
   }
+}
+
+/// Repositorio cuyo `watchSummary` emite lo que se le vaya empujando por un
+/// controlador, para probar la lectura reactiva del bloc (Sesión 6). El update
+/// falla a propósito, para probar el rollback optimista (Reto 1).
+class _ControlledRepository implements WalletRepository {
+  _ControlledRepository(this._controller);
+
+  final StreamController<WalletSummary> _controller;
+
+  @override
+  Stream<WalletSummary> watchSummary() => _controller.stream;
+
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) async {
+    throw Exception('Servicio no disponible');
+  }
+
+  @override
+  Future<WalletSummary> loadSummary() async =>
+      throw UnimplementedError();
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) =>
+      const Stream<WalletSummary>.empty();
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async =>
+      throw UnimplementedError();
+  @override
+  Future<WalletSummary> removeMovement(String movementId) async =>
+      throw UnimplementedError();
+  @override
+  Future<WalletSummary> softDelete(String movementId) async =>
+      throw UnimplementedError();
+  @override
+  Future<WalletSummary> restore(String movementId) async =>
+      throw UnimplementedError();
+  @override
+  Future<List<Movement>> loadTrash() async => const <Movement>[];
+  @override
+  Future<WalletSummary> clearMovements() async => throw UnimplementedError();
 }
 
 void main() {
@@ -253,5 +305,123 @@ void main() {
         const MovementsFailure(MovementsBloc.removeFailureMessage),
       ],
     );
+
+    // --- Sesión 6: lectura reactiva y retos de ampliación ---
+
+    blocTest<MovementsBloc, MovementsState>(
+      'la lectura es reactiva: refleja cada emisión del stream (Sesión 6)',
+      build: () {
+        final controller = StreamController<WalletSummary>();
+        addTearDown(controller.close);
+        reactiveController = controller;
+        return MovementsBloc(repository: _ControlledRepository(controller));
+      },
+      act: (bloc) async {
+        bloc.add(const MovementsStarted());
+        await Future<void>.delayed(Duration.zero);
+        reactiveController.add(WalletSummary(movements: _seed));
+        await Future<void>.delayed(Duration.zero);
+        reactiveController.add(WalletSummary(movements: [_income]));
+      },
+      expect: () => [
+        const MovementsLoading(),
+        MovementsReady(WalletSummary(movements: _seed)),
+        MovementsReady(WalletSummary(movements: [_income])),
+      ],
+    );
+
+    blocTest<MovementsBloc, MovementsState>(
+      'la edición optimista refleja el cambio y revierte si falla (Reto 1)',
+      build: () => MovementsBloc(repository: _UpdateFailingRepository()),
+      seed: () => MovementsReady(WalletSummary(movements: _seed)),
+      act: (bloc) => bloc.add(MovementUpdated(_income.copyWith(amount: 9999))),
+      expect: () => [
+        // Optimista: la lista refleja el cambio de inmediato.
+        MovementsReady(
+          WalletSummary(movements: [_income.copyWith(amount: 9999), _expense]),
+        ),
+        // Rollback: vuelve al resumen anterior y adjunta el mensaje.
+        MovementsReady(
+          WalletSummary(movements: _seed),
+          errorMessage: MovementsBloc.updateFailureMessage,
+        ),
+      ],
+    );
+
+    blocTest<MovementsBloc, MovementsState>(
+      'la búsqueda filtra por título o categoría sin tocar el saldo (Reto 2)',
+      build: _buildBloc,
+      seed: () => MovementsReady(WalletSummary(movements: _seed)),
+      act: (bloc) => bloc.add(const MovementsSearchChanged('pasajes')),
+      verify: (bloc) {
+        final state = bloc.state as MovementsReady;
+        expect(state.query, 'pasajes');
+        expect(state.visibleMovements, [_expense]);
+        expect(state.summary.balance, closeTo(1152, 0.001));
+      },
+    );
+
+    blocTest<MovementsBloc, MovementsState>(
+      'enviar a la papelera quita el movimiento de la lista activa (Reto 3)',
+      build: _buildBloc,
+      act: (bloc) => bloc.add(const MovementTrashed('tx-001')),
+      expect: () => [
+        MovementsReady(WalletSummary(movements: [_expense])),
+      ],
+    );
+
+    blocTest<MovementsBloc, MovementsState>(
+      'restaurar devuelve el movimiento de la papelera a la lista (Reto 3)',
+      build: _buildBloc,
+      act: (bloc) async {
+        bloc.add(const MovementTrashed('tx-001'));
+        await bloc.stream.firstWhere((state) => state is MovementsReady);
+        bloc.add(const MovementRestored('tx-001'));
+      },
+      expect: () => [
+        MovementsReady(WalletSummary(movements: [_expense])),
+        MovementsReady(WalletSummary(movements: _seed)),
+      ],
+    );
   });
+}
+
+/// Referencia al controlador de la prueba reactiva, para empujar emisiones
+/// desde `act` después de que `build` lo crea.
+late StreamController<WalletSummary> reactiveController;
+
+/// Repositorio que falla solo en `updateMovement`, para probar el rollback de la
+/// edición optimista (Reto 1) sin depender de un stream.
+class _UpdateFailingRepository implements WalletRepository {
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) async {
+    throw Exception('Servicio no disponible');
+  }
+
+  @override
+  Future<WalletSummary> loadSummary() async =>
+      WalletSummary(movements: _seed);
+  @override
+  Stream<WalletSummary> watchSummary() =>
+      Stream<WalletSummary>.value(WalletSummary(movements: _seed));
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) =>
+      Stream<WalletSummary>.value(WalletSummary(movements: _seed));
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async =>
+      WalletSummary(movements: _seed);
+  @override
+  Future<WalletSummary> removeMovement(String movementId) async =>
+      WalletSummary(movements: _seed);
+  @override
+  Future<WalletSummary> softDelete(String movementId) async =>
+      WalletSummary(movements: _seed);
+  @override
+  Future<WalletSummary> restore(String movementId) async =>
+      WalletSummary(movements: _seed);
+  @override
+  Future<List<Movement>> loadTrash() async => const <Movement>[];
+  @override
+  Future<WalletSummary> clearMovements() async =>
+      const WalletSummary(movements: []);
 }

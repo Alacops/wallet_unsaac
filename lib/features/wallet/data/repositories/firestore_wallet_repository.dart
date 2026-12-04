@@ -127,6 +127,28 @@ class FirestoreWalletRepository implements WalletRepository {
   }
 
   @override
+  Future<WalletSummary> restore(String movementId) async {
+    final uid = await _uid();
+    // Reto 3: borra la marca `deletedAt` con `FieldValue.delete()`; el
+    // movimiento vuelve a la lista activa sin tocar el resto del documento.
+    await _transactions(uid).doc(movementId).set(<String, Object?>{
+      'deletedAt': FieldValue.delete(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+    return loadSummary();
+  }
+
+  @override
+  Future<List<Movement>> loadTrash() async {
+    final uid = await _uid();
+    final snapshot = await _ordered(uid).get();
+    return snapshot.docs
+        .map(MovementFirestoreMapper.fromSnapshot)
+        .where((movement) => !movement.isActive)
+        .toList(growable: false);
+  }
+
+  @override
   Future<WalletSummary> clearMovements() async {
     final uid = await _uid();
     final snapshot = await _transactions(uid).get();
