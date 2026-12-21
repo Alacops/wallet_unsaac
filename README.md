@@ -39,7 +39,7 @@ Aplicativo de finanzas personales para Android del curso *Desarrollo de Software
 
 ```
 flutter analyze   →  No issues found!
-flutter test      →  +87: All tests passed!
+flutter test      →  +126: All tests passed!
 ```
 
 ## Entorno
@@ -118,7 +118,7 @@ lib/
 ├── features/navigation/        # Sesión 4 — navegación protegida
 │   └── presentation/
 │       ├── pages/              # SplashPage, ProfilePage, RouteErrorPage
-│       └── widgets/            # ShellScaffold (NavigationBar con dos ramas)
+│       └── widgets/            # ShellScaffold (NavigationBar: Billetera · Panel · Perfil)
 └── features/wallet/
     ├── domain/
     │   ├── entities/            # Movement (+ deletedAt/auditoría), WalletSummary
@@ -580,9 +580,69 @@ la URL correcta, «Reintentar» vuelve a consultar y la tarjeta muestra el clima
 - [x] Pruebas con `MockClient`, de bloc y de tarjeta (clima y cambio).
 - [x] Suite completa (109) y `flutter analyze` en verde.
 
+## Panel, gráficas y filtros (Sesión 8 · cierre de D4 y sustentación E3)
+
+El panel es una tercera pestaña del shell (**Billetera · Panel · Perfil**). No
+crea una segunda fuente de datos: escucha el mismo `MovementsBloc` y transforma
+el `WalletSummary` en indicadores y series con `DashboardCalculator`, en el
+dominio y sin widgets. Así la misma lógica se prueba con pruebas unitarias en
+milisegundos y las gráficas reciben datos ya agregados.
+
+### Cálculo en el dominio
+
+`features/dashboard/domain/entities/dashboard_data.dart` define las entidades y
+el cálculo:
+
+| Pieza | Rol |
+|-------|-----|
+| `CategoryTotal` | categoría, total y conteo (gráfico circular) |
+| `MonthlyTotal` | año, mes, ingresos y egresos; `label` → `nov 26` (gráfico de barras) |
+| `DashboardFilter` | tipo y rango de fechas; `copyWith` con `clearType`/`clearRange` para volver un campo a `null` |
+| `DashboardData` | indicadores, series por categoría y mes, conteo, saldo acumulado (Reto 1) y variación de egresos (Reto 2) |
+| `DashboardCalculator` | **filtra antes de agregar**: suma ingresos/egresos, agrupa por categoría (orden descendente) y por año-mes (orden cronológico) |
+
+**Regla de oro:** el filtro se aplica antes de sumar, de modo que los
+indicadores y las gráficas son siempre coherentes; nunca se totaliza algo que la
+gráfica luego oculte.
+
+### Gráficas con `fl_chart`
+
+Una sola dependencia de visualización (`fl_chart: ^1.3.0`):
+
+- **Circular** por categoría: sectores ordenados de mayor a menor, porcentaje
+  dentro del sector si pesa al menos 8 %, leyenda con nombre y monto, y estado
+  vacío si no hay datos.
+- **Barras** por mes: dos barras (ingresos/egresos), eje Y desde cero con margen
+  del 25 %, etiquetas de mes abreviadas y grilla horizontal suave.
+
+### Rendimiento
+
+El panel recalcula solo cuando cambian el `WalletSummary` o el filtro; los
+widgets hijos reciben datos ya agregados y no crean controladores ni listas
+costosas dentro de `build`. Si el cálculo creciera, se mide con
+`flutter run --profile` antes de optimizar (medir antes de optimizar).
+
+### Retos de la Sesión 8
+
+| Reto | Nivel | Cómo se resolvió |
+|------|-------|------------------|
+| 1 · Saldo acumulado | Intermedio | `DashboardCalculator` arma `balanceSeries` (saldo acumulado por día, en orden cronológico) y un `LineChart` la pinta con estado vacío si hay menos de dos días; prueba de la serie con datos conocidos |
+| 2 · Comparación con el mes anterior | Intermedio | se calcula la variación porcentual de egresos del último mes frente al anterior; se muestra flecha y porcentaje; **división por cero** → `null` (sin mes comparable); prueba del cálculo |
+| 3 · Exportar a CSV | Avanzado | `DashboardCsv` genera categoría, total y conteo (RFC 4180, entrecomillado); el botón copia al portapapeles; **nunca** exporta títulos, `uid` ni auditoría; prueba del formato |
+
+### Verificación de D4 (cierre) y E3
+
+- [x] `fl_chart` en `pubspec.yaml`; una sola librería de gráficas.
+- [x] `DashboardCalculator` en el dominio, probado sin widgets.
+- [x] Gráfico circular por categoría y de barras por mes.
+- [x] Filtros por tipo y rango de fechas (el filtro antecede a la agregación).
+- [x] Estados de carga, error y vacío en el panel y en cada gráfica.
+- [x] Pestaña Panel en el shell, conservando el estado de las tres ramas.
+- [x] Pruebas de cálculo y de widget; `flutter analyze` y la suite en verde.
+
 ## Pruebas
 
-109 pruebas en `test/`:
+126 pruebas en `test/`:
 
 | Archivo | Qué verifica |
 |---------|--------------|
@@ -601,6 +661,9 @@ la URL correcta, «Reintentar» vuelve a consultar y la tarjeta muestra el clima
 | `weather/weather_bloc_test.dart` | `WeatherBloc`: carga→clima, error traducido sin caché y, del Reto 2, dato de caché marcado **desactualizado** y escritura en caché tras un éxito |
 | `weather/weather_card_test.dart` | la tarjeta muestra el clima, reintenta volviendo a llamar al repositorio y pinta la insignia **«Desactualizado»** (Reto 2) |
 | `exchange/exchange_repository_test.dart`, `exchange/exchange_bloc_test.dart`, `exchange/exchange_card_test.dart` | Reto 1 (segunda fuente REST): decodificación, 500 con reintento, JSON inválido, falla de red, bloc y tarjeta con reintento |
+| `dashboard/dashboard_calculator_test.dart` | Sesión 8: `DashboardCalculator` agrega ingresos/egresos/saldo, agrupa por categoría (orden descendente) y por mes (cronológico), filtra por tipo y por rango, y produce un panel vacío |
+| `dashboard/dashboard_retos_test.dart` | Sesión 8: saldo acumulado por día (Reto 1), variación de egresos frente al mes anterior y división por cero → `null` (Reto 2) y formato CSV con entrecomillado (Reto 3) |
+| `dashboard/dashboard_page_test.dart` | Sesión 8: el panel muestra indicadores y gráficas, el filtro por tipo actualiza el conteo, aparece la línea de saldo (Reto 1) y el botón copia el CSV al portapapeles (Reto 3) |
 
 \* La prueba del saldo de la Sesión 1 se reemplazó por `movements_bloc_test.dart`,
 que cubre el mismo flujo de carga y además alta, baja y limpieza.
@@ -622,6 +685,11 @@ Las tres pruebas obligatorias del D1 (estado inicial, alta y baja) están en
   apunte a un host válido; el `.timeout` se dispara con hosts lentos o inválidos.
 - **La clave de API no debe estar en el código ni en el README:** se inyecta solo con
   `--dart-define=OPEN_METEO_API_KEY=...` y se envía como `Authorization: Bearer`.
+- **Una prueba del panel no encuentra una gráfica de más abajo:** el `ListView` solo
+  construye lo visible; usa `tester.scrollUntilVisible(...)` antes de buscar la línea de
+  saldo o el botón de exportar.
+- **El saldo del panel no coincide con el de la billetera:** el panel tiene un filtro
+  activo (tipo o rango); revisa el período seleccionado.
 
 ## Referencias
 
