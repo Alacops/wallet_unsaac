@@ -17,6 +17,11 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubits/privacy_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
+import 'package:wallet_unsaac/features/weather/presentation/blocs/weather/weather_bloc.dart';
+import 'package:wallet_unsaac/features/exchange/presentation/blocs/exchange/exchange_bloc.dart';
+
+import '../weather/helpers/fake_weather_repository.dart';
+import '../exchange/helpers/fake_exchange_repository.dart';
 
 /// Repositorio que falla, para comprobar la vista de error.
 class _FailingRepository implements WalletRepository {
@@ -137,6 +142,15 @@ Future<void> _pumpHome(
         BlocProvider<MovementsBloc>(
           create: (_) =>
               MovementsBloc(repository: repo)..add(const MovementsStarted()),
+        ),
+        // Sesión 7: el panel incluye las tarjetas de clima y tipo de cambio.
+        // Sus blocs quedan en estado inicial (no consultan hasta el botón), así
+        // que los dobles no tocan la red en estas pruebas.
+        BlocProvider<WeatherBloc>(
+          create: (_) => WeatherBloc(repository: FakeWeatherRepository()),
+        ),
+        BlocProvider<ExchangeBloc>(
+          create: (_) => ExchangeBloc(repository: FakeExchangeRepository()),
         ),
       ],
       child: BlocBuilder<ThemeCubit, ThemeState>(

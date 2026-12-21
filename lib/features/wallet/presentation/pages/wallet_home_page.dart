@@ -25,6 +25,8 @@ import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_form
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/seed_color_selector.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/unsaac_logo.dart';
+import 'package:wallet_unsaac/features/weather/presentation/widgets/weather_card.dart';
+import 'package:wallet_unsaac/features/exchange/presentation/widgets/exchange_card.dart';
 
 /// Abre la hoja modal de alta o edición. Si el usuario guarda, envía el evento
 /// correcto al bloc: [MovementAdded] en alta, [MovementUpdated] en edición
@@ -462,6 +464,12 @@ class _SummaryView extends StatelessWidget {
               _MovementsSection(summary: summary, hideAmount: privacy.hidden),
               const SizedBox(height: 16),
               const SeedColorSelector(),
+              const SizedBox(height: 20),
+              // Sesión 7: tarjeta de clima (Open-Meteo), fuente independiente de
+              // Firestore. Si el clima falla, el saldo y los movimientos siguen.
+              const WeatherCard(),
+              const SizedBox(height: 12),
+              const ExchangeCard(),
               const SizedBox(height: 20),
               FirebaseStatusCard(status: firebaseStatus),
               const SizedBox(height: 20),

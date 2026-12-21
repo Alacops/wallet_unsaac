@@ -503,9 +503,86 @@ intención; el resumen vuelve por el stream.
 - [x] Reglas verificadas con aislamiento por `uid` (simulador, S5).
 - [x] Pruebas del bloc y del formulario; suite completa (87) y `flutter analyze` en verde.
 
+## Sesión 7 — APIs REST y manejo de errores (D4)
+
+La billetera consume dos servicios REST públicos, cada uno con su propio
+contrato, independientes de Firestore. Si un servicio falla, el saldo y los
+movimientos siguen funcionando.
+
+### Fuentes y URLs
+
+| Fuente | Origen / licencia | URL base | Clave |
+|--------|-------------------|----------|-------|
+| Clima de Cusco | [Open-Meteo](https://open-meteo.com/en/docs) · CC BY 4.0 | `https://api.open-meteo.com` → `/v1/forecast` | no requiere |
+| Tipo de cambio (Reto 1) | [open.er-api.com](https://www.exchangerate-api.com/docs/free) · ExchangeRate-API (acceso abierto) | `https://open.er-api.com` → `/v6/latest/USD` | no requiere |
+
+La URL base es configurable con `--dart-define`; **nunca** se escribe en el código.
+
+### Capas
+
+`WeatherCard` → `WeatherBloc` → `WeatherRepository` (contrato) →
+`OpenMeteoWeatherRepository` (http + timeout + reintentos). El JSON se traduce en
+`OpenMeteoMapper`; el dominio no conoce `http` ni `dart:convert`. El tipo de
+cambio (Reto 1) sigue el mismo patrón en `features/exchange/`.
+
+### Taxonomía de errores y mensajes
+
+| Motivo | Origen | Mensaje al usuario | ¿Reintenta? |
+|--------|--------|--------------------|-------------|
+| `network` | `SocketException` / `ClientException` | «Sin conexión. Revisa tu red…» | sí |
+| `timeout` | `.timeout()` superado | «El servicio tardó demasiado…» | sí |
+| `server` | HTTP 5xx | «El servicio externo no está disponible…» | sí |
+| `unauthorized` | HTTP 401 / 403 | «El servicio rechazó la credencial…» | no |
+| `notFound` | HTTP 404 | «No se encontró el recurso…» | no |
+| `invalidResponse` | JSON malformado o inesperado | «La respuesta… no tiene el formato esperado.» | no |
+| `unknown` | otros | «Ocurrió un error inesperado.» | no |
+
+**Política de reintento:** un reintento automático y acotado para fallos
+transitorios (`network`, `timeout`, `server`); los demás no se reintentan.
+Luego, el usuario decide con el botón «Reintentar».
+
+### Configuración con `--dart-define`
+
+```bash
+# URL por defecto (producción)
+flutter run --dart-define=OPEN_METEO_BASE_URL=https://api.open-meteo.com
+
+# Host inválido para reproducir el error de red
+flutter run --dart-define=OPEN_METEO_BASE_URL=https://host-invalido.example
+
+# La clave nunca va en el código ni en el README (Reto 3)
+flutter run --dart-define=OPEN_METEO_API_KEY=...
+```
+
+### Servidor apagado (evidencia D4)
+
+Con una URL inválida (o sin red), la tarjeta de clima muestra el mensaje de
+error y el botón «Reintentar»; **el saldo y los movimientos siguen operativos**,
+porque Firestore y el servicio externo son fuentes independientes. Al restaurar
+la URL correcta, «Reintentar» vuelve a consultar y la tarjeta muestra el clima.
+
+### Retos de la Sesión 7
+
+| Reto | Nivel | Cómo se resolvió |
+|------|-------|------------------|
+| 1 · Segunda fuente REST | Intermedio | `features/exchange/` consume open.er-api.com (USD→PEN) con su entidad, contrato, mapper, repositorio, bloc y tarjeta; mismo patrón de errores; no rompe el clima ni el CRUD |
+| 2 · Caché de la última respuesta | Intermedio | `WeatherCache` (SharedPreferences) guarda cada éxito; ante un fallo el `WeatherBloc` muestra el último dato con la insignia **«Desactualizado»**; nunca se cachea la clave |
+| 3 · Servicio autenticado | Avanzado | la clave se inyecta con `--dart-define` y se envía como `Authorization: Bearer` **solo si existe**; los códigos 401 y 403 se traducen a `unauthorized` con mensaje de credencial (prueba dedicada del 403) |
+
+### Verificación de D4 (cierre · Sesión 7)
+
+- [x] Servicio externo integrado (Open-Meteo) con `http` y `Uri`.
+- [x] JSON transformado a dominio por el mapper; tipos y fecha validados.
+- [x] Estados de carga, éxito y error en la tarjeta; reintento manual y automático.
+- [x] Clave fuera del código, con `--dart-define`.
+- [x] Servidor apagado documentado; la billetera no se bloquea.
+- [x] Firestore y API externa desacoplados (fuentes independientes).
+- [x] Pruebas con `MockClient`, de bloc y de tarjeta (clima y cambio).
+- [x] Suite completa (109) y `flutter analyze` en verde.
+
 ## Pruebas
 
-87 pruebas en `test/`:
+109 pruebas en `test/`:
 
 | Archivo | Qué verifica |
 |---------|--------------|
@@ -520,6 +597,10 @@ intención; el resumen vuelve por el stream.
 | `auth/auth_widget_test.dart` | validación del formulario, acceso correcto abre la billetera, fallo muestra el mensaje, el registro exige confirmación y la sesión expirada vuelve al login |
 | `auth/auth_validators_test.dart`, `auth/auth_error_mapper_test.dart` | validaciones de correo/contraseña y traducción de códigos de Firebase |
 | `privacy_test.dart`, `seed_color_test.dart`, `theme_persistence_test.dart` | retos de la Sesión 1 (privacidad, color semilla, persistencia del tema) |
+| `weather/weather_repository_test.dart` | Sesión 7: `MockClient` cubre 200 con JSON válido, 500 con reintento, 401 sin reintento, **403→credencial** (Reto 3), JSON inválido, timeout y falla de red |
+| `weather/weather_bloc_test.dart` | `WeatherBloc`: carga→clima, error traducido sin caché y, del Reto 2, dato de caché marcado **desactualizado** y escritura en caché tras un éxito |
+| `weather/weather_card_test.dart` | la tarjeta muestra el clima, reintenta volviendo a llamar al repositorio y pinta la insignia **«Desactualizado»** (Reto 2) |
+| `exchange/exchange_repository_test.dart`, `exchange/exchange_bloc_test.dart`, `exchange/exchange_card_test.dart` | Reto 1 (segunda fuente REST): decodificación, 500 con reintento, JSON inválido, falla de red, bloc y tarjeta con reintento |
 
 \* La prueba del saldo de la Sesión 1 se reemplazó por `movements_bloc_test.dart`,
 que cubre el mismo flujo de carga y además alta, baja y limpieza.
@@ -537,6 +618,10 @@ Las tres pruebas obligatorias del D1 (estado inicial, alta y baja) están en
   las pruebas para no esperar la latencia simulada.
 - **La app abre con "Firebase: no configurado":** es el modo local previsto; no es un
   error.
+- **El clima no carga o da timeout:** revisa la conexión y que `OPEN_METEO_BASE_URL`
+  apunte a un host válido; el `.timeout` se dispara con hosts lentos o inválidos.
+- **La clave de API no debe estar en el código ni en el README:** se inyecta solo con
+  `--dart-define=OPEN_METEO_API_KEY=...` y se envía como `Authorization: Bearer`.
 
 ## Referencias
 
@@ -547,4 +632,8 @@ Las tres pruebas obligatorias del D1 (estado inicial, alta y baja) están en
 - Flutter Team. *Testing Flutter apps* — https://docs.flutter.dev/testing/overview
 - Flutter Team. *go_router*, *Navigation and routing*, *Deep linking* — https://pub.dev/packages/go_router · https://docs.flutter.dev/ui/navigation
 - Firebase. *cloud_firestore*, *Data model*, *Security rules*, *Order and limit data*, *Offline data* — https://pub.dev/packages/cloud_firestore · https://firebase.google.com/docs/firestore
-- OWASP Foundation. *Authentication cheat sheet* — https://cheatsheetseries.owasp.org
+- OWASP Foundation. *Authentication cheat sheet*, *Secrets management cheat sheet* — https://cheatsheetseries.owasp.org
+- Dart Team. *http*, *Future.timeout*, *String.fromEnvironment*, *Uri class* — https://pub.dev/packages/http · https://api.dart.dev
+- Open-Meteo. *Documentation* — https://open-meteo.com/en/docs
+- ExchangeRate-API. *Open access (open.er-api.com)* — https://www.exchangerate-api.com/docs/free
+- MDN Web Docs. *HTTP response status codes* — https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status
