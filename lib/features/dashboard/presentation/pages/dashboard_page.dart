@@ -62,7 +62,9 @@ class _DashboardPageState extends State<DashboardPage> {
             MovementsInitial() || MovementsLoading() => const Center(
               child: CircularProgressIndicator(),
             ),
-            MovementsFailure(:final message) => _DashboardError(message: message),
+            MovementsFailure(:final message) => _DashboardError(
+              message: message,
+            ),
             MovementsReady(:final summary) => _DashboardView(
               summary: summary,
               filter: _filter,
@@ -392,28 +394,30 @@ class _CategoryChart extends StatelessWidget {
                   SizedBox(
                     width: 150,
                     height: 150,
-                    child: PieChart(
-                      PieChartData(
-                        sectionsSpace: 2,
-                        centerSpaceRadius: 36,
-                        sections: [
-                          for (var i = 0; i < data.byCategory.length; i++)
-                            PieChartSectionData(
-                              value: data.byCategory[i].total,
-                              color: _palette[i % _palette.length],
-                              radius: 44,
-                              showTitle:
-                                  total > 0 &&
-                                  data.byCategory[i].total / total >= 0.08,
-                              title:
-                                  '${(data.byCategory[i].total / total * 100).round()}%',
-                              titleStyle: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                    child: RepaintBoundary(
+                      child: PieChart(
+                        PieChartData(
+                          sectionsSpace: 2,
+                          centerSpaceRadius: 36,
+                          sections: [
+                            for (var i = 0; i < data.byCategory.length; i++)
+                              PieChartSectionData(
+                                value: data.byCategory[i].total,
+                                color: _palette[i % _palette.length],
+                                radius: 44,
+                                showTitle:
+                                    total > 0 &&
+                                    data.byCategory[i].total / total >= 0.08,
+                                title:
+                                    '${(data.byCategory[i].total / total * 100).round()}%',
+                                titleStyle: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -506,85 +510,89 @@ class _MonthlyChart extends StatelessWidget {
             else
               SizedBox(
                 height: 180,
-                child: BarChart(
-                  BarChartData(
-                    maxY: maxY,
-                    alignment: BarChartAlignment.spaceAround,
-                    gridData: FlGridData(
-                      show: true,
-                      drawVerticalLine: false,
-                      horizontalInterval: maxY / 4,
-                      getDrawingHorizontalLine: (_) =>
-                          FlLine(color: scheme.outlineVariant, strokeWidth: 1),
-                    ),
-                    borderData: FlBorderData(show: false),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
+                child: RepaintBoundary(
+                  child: BarChart(
+                    BarChartData(
+                      maxY: maxY,
+                      alignment: BarChartAlignment.spaceAround,
+                      gridData: FlGridData(
+                        show: true,
+                        drawVerticalLine: false,
+                        horizontalInterval: maxY / 4,
+                        getDrawingHorizontalLine: (_) => FlLine(
+                          color: scheme.outlineVariant,
+                          strokeWidth: 1,
+                        ),
                       ),
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 42,
-                          getTitlesWidget: (value, meta) => Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: Text(
-                              MoneyFormat.soles(value),
-                              style: TextStyle(
-                                fontSize: 9,
-                                color: scheme.onSurfaceVariant,
+                      borderData: FlBorderData(show: false),
+                      titlesData: FlTitlesData(
+                        topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        leftTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 42,
+                            getTitlesWidget: (value, meta) => Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Text(
+                                MoneyFormat.soles(value),
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 28,
-                          getTitlesWidget: (value, meta) {
-                            final index = value.toInt();
-                            if (index < 0 || index >= data.byMonth.length) {
-                              return const SizedBox.shrink();
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                data.byMonth[index].label,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: scheme.onSurfaceVariant,
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 28,
+                            getTitlesWidget: (value, meta) {
+                              final index = value.toInt();
+                              if (index < 0 || index >= data.byMonth.length) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  data.byMonth[index].label,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
+                              );
+                            },
+                          ),
                         ),
                       ),
+                      barGroups: [
+                        for (var i = 0; i < data.byMonth.length; i++)
+                          BarChartGroupData(
+                            x: i,
+                            barsSpace: 4,
+                            barRods: [
+                              BarChartRodData(
+                                toY: data.byMonth[i].income,
+                                color: scheme.primary,
+                                width: 10,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                              BarChartRodData(
+                                toY: data.byMonth[i].expenses,
+                                color: scheme.error,
+                                width: 10,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ],
+                          ),
+                      ],
                     ),
-                    barGroups: [
-                      for (var i = 0; i < data.byMonth.length; i++)
-                        BarChartGroupData(
-                          x: i,
-                          barsSpace: 4,
-                          barRods: [
-                            BarChartRodData(
-                              toY: data.byMonth[i].income,
-                              color: scheme.primary,
-                              width: 10,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            BarChartRodData(
-                              toY: data.byMonth[i].expenses,
-                              color: scheme.error,
-                              width: 10,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ],
-                        ),
-                    ],
                   ),
                 ),
               ),
@@ -634,85 +642,89 @@ class _BalanceChart extends StatelessWidget {
             else
               SizedBox(
                 height: 160,
-                child: LineChart(
-                  LineChartData(
-                    minY: _minY(series),
-                    gridData: FlGridData(
-                      show: true,
-                      drawVerticalLine: false,
-                      getDrawingHorizontalLine: (_) =>
-                          FlLine(color: scheme.outlineVariant, strokeWidth: 1),
-                    ),
-                    borderData: FlBorderData(show: false),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
+                child: RepaintBoundary(
+                  child: LineChart(
+                    LineChartData(
+                      minY: _minY(series),
+                      gridData: FlGridData(
+                        show: true,
+                        drawVerticalLine: false,
+                        getDrawingHorizontalLine: (_) => FlLine(
+                          color: scheme.outlineVariant,
+                          strokeWidth: 1,
+                        ),
                       ),
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 46,
-                          getTitlesWidget: (value, meta) {
-                            if (value == meta.max || value == meta.min) {
-                              return const SizedBox.shrink();
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 4),
-                              child: Text(
-                                MoneyFormat.soles(value),
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  color: scheme.onSurfaceVariant,
+                      borderData: FlBorderData(show: false),
+                      titlesData: FlTitlesData(
+                        topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        leftTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 46,
+                            getTitlesWidget: (value, meta) {
+                              if (value == meta.max || value == meta.min) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: Text(
+                                  MoneyFormat.soles(value),
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
+                              );
+                            },
+                          ),
                         ),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 28,
-                          interval: 1,
-                          getTitlesWidget: (value, meta) {
-                            final index = value.toInt();
-                            if (index < 0 || index >= series.length) {
-                              return const SizedBox.shrink();
-                            }
-                            final date = series[index].date;
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                '${date.day}/${date.month}',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  color: scheme.onSurfaceVariant,
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 28,
+                            interval: 1,
+                            getTitlesWidget: (value, meta) {
+                              final index = value.toInt();
+                              if (index < 0 || index >= series.length) {
+                                return const SizedBox.shrink();
+                              }
+                              final date = series[index].date;
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  '${date.day}/${date.month}',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
+                              );
+                            },
+                          ),
                         ),
                       ),
+                      lineBarsData: [
+                        LineChartBarData(
+                          isCurved: false,
+                          color: scheme.primary,
+                          barWidth: 3,
+                          dotData: const FlDotData(show: true),
+                          belowBarData: BarAreaData(
+                            show: true,
+                            color: scheme.primary.withValues(alpha: 0.12),
+                          ),
+                          spots: [
+                            for (var i = 0; i < series.length; i++)
+                              FlSpot(i.toDouble(), series[i].balance),
+                          ],
+                        ),
+                      ],
                     ),
-                    lineBarsData: [
-                      LineChartBarData(
-                        isCurved: false,
-                        color: scheme.primary,
-                        barWidth: 3,
-                        dotData: const FlDotData(show: true),
-                        belowBarData: BarAreaData(
-                          show: true,
-                          color: scheme.primary.withValues(alpha: 0.12),
-                        ),
-                        spots: [
-                          for (var i = 0; i < series.length; i++)
-                            FlSpot(i.toDouble(), series[i].balance),
-                        ],
-                      ),
-                    ],
                   ),
                 ),
               ),

@@ -1,0 +1,30 @@
+# Sesión 9 · Reto 3 — configuración de gitleaks para el escaneo de secretos.
+#
+# Extiende las reglas por defecto de gitleaks y registra, de forma explícita y
+# justificada, el único hallazgo del historial: la API key de Firebase en
+# lib/firebase_options.dart.
+#
+# La API key de un cliente Firebase NO es un secreto: es un identificador
+# público que FlutterFire incrusta en toda app Firebase. La seguridad no depende
+# de ocultarla, sino de:
+#   1. las reglas de Firestore (aislamiento por uid, validación de campos),
+#      probadas de forma automatizada en test/rules/ (Reto 1);
+#   2. las restricciones de la clave en Google Cloud (apps y APIs permitidas).
+# Referencia: https://firebase.google.com/docs/projects/api-keys
+#
+# Los secretos reales (service account keys, *.jks, google-services.json) siguen
+# cubiertos por .gitignore y nunca entran al repositorio.
+title = "Wallet UNSAAC · gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "API key pública de cliente Firebase (no es un secreto)"
+condition = "AND"
+regexes = [
+  '''AIzaSyAqdsm_1oE_HABn6Ew6D1DpsHnBZkyKRnI''',
+]
+paths = [
+  '''lib/firebase_options\.dart''',
+]

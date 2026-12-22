@@ -1,0 +1,14 @@
+{
+  "name": "wallet-unsaac-rules-test",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sesión 9 · Reto 1 — pruebas automatizadas de las reglas de Firestore.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.3.1"
+  }
+}

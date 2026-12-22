@@ -39,7 +39,9 @@ Aplicativo de finanzas personales para Android del curso *Desarrollo de Software
 
 ```
 flutter analyze   →  No issues found!
-flutter test      →  +126: All tests passed!
+flutter test      →  +136: All tests passed!
+flutter test --coverage        →  75.52 % de líneas (2061/2729)
+integration_test (en emulador) →  1 prueba del flujo crítico en verde
 ```
 
 ## Entorno
@@ -640,9 +642,97 @@ costosas dentro de `build`. Si el cálculo creciera, se mide con
 - [x] Pestaña Panel en el shell, conservando el estado de las tres ramas.
 - [x] Pruebas de cálculo y de widget; `flutter analyze` y la suite en verde.
 
+## Pruebas, rendimiento y seguridad (Sesión 9 · cierre de D4 y avance D5)
+
+La Sesión 9 cierra la pirámide de pruebas, mide el rendimiento y revisa la
+seguridad antes del release.
+
+### Pirámide de pruebas
+
+- **Unitarias/widget con `mocktail`**: `mocktail` declara la respuesta de la
+  dependencia y verifica las llamadas sin generar código. `test/features/auth/
+  mocktail_auth_bloc_test.dart` (login, credenciales inválidas, sesión restaurada
+  por el stream, cierre) y `test/features/weather/mocktail_weather_bloc_test.dart`
+  (éxito y `timeout`). Ninguna depende de Firebase ni de Internet.
+- **Casos límite**: `dashboard_edge_test.dart` (filtro sin coincidencias → panel
+  vacío; más egresos que ingresos → saldo negativo) y
+  `weather_failure_messages_test.dart` (todo motivo tiene mensaje; el de red
+  conserva el suyo).
+- **Integración** (`integration_test/app_test.dart`): recorre la app real en el
+  emulador — acceso → billetera → panel con sus dos gráficas. Reserva el
+  dispositivo para el camino crítico.
+
+```bash
+flutter test                                  # 136 unitarias/widget
+flutter test integration_test/app_test.dart -d <emulador>   # 1 de integración
+```
+
+### Cobertura
+
+```bash
+flutter test --coverage        # genera coverage/lcov.info
+```
+
+**75.52 %** de líneas (2061/2729). El detalle y las exclusiones justificadas
+(E/S de Firebase, widgets de diseño) están en [`docs/cobertura.md`](docs/cobertura.md).
+
+### Rendimiento
+
+Se perfila en `flutter run --profile` sobre el panel (tres gráficas de
+`fl_chart`). El micro-benchmark `benchmark/dashboard_benchmark.dart` mide
+`DashboardCalculator.build`: 2.2 ms con 100 movimientos, 21 ms con 1 000 y 210 ms
+con 10 000. A tamaños reales el cálculo es sub-frame, así que **no** se usa
+`compute`; sí se envolvieron las gráficas en `RepaintBoundary` para aislar su
+repintado. Decisión y método en [`docs/informe_rendimiento.md`](docs/informe_rendimiento.md).
+
+```bash
+dart run benchmark/dashboard_benchmark.dart
+```
+
+### Seguridad
+
+- **Reglas de Firestore probadas sin tocar producción** (Reto 1): `test/rules/`
+  usa `@firebase/rules-unit-testing` sobre el emulador (lectura propia, lectura
+  ajena, sesión anónima, alta válida, monto no positivo, tipo fuera de catálogo y
+  autor falsificado): 7 pruebas en verde.
+
+  ```bash
+  cd test/rules && npm install
+  firebase emulators:exec --only firestore --project demo-wallet "npm test"
+  ```
+
+- **Escaneo de secretos** (Reto 3): `gitleaks` sobre los 42 commits. El único
+  hallazgo —la API key pública de cliente Firebase en `firebase_options.dart`— se
+  analizó (no es un secreto: la seguridad la imponen las reglas) y se registró en
+  `.gitleaks.toml` con su justificación. Rescan: **no leaks found**.
+
+  ```bash
+  gitleaks git -c .gitleaks.toml .
+  ```
+
+- Checklist completo y hallazgos priorizados en [`docs/seguridad.md`](docs/seguridad.md).
+
+### Retos de la Sesión 9
+
+| Reto | Nivel | Cómo se resolvió |
+|------|-------|------------------|
+| 1 · Pruebas de reglas automatizadas | Avanzado | emulador de Firestore + `@firebase/rules-unit-testing` en `test/rules/`; 7 pruebas de lectura propia/ajena y validación de datos; la regla se prueba sin tocar producción |
+| 2 · Benchmark del panel | Intermedio | `benchmark/dashboard_benchmark.dart` mide `DashboardCalculator.build` con 100/1 000/10 000 movimientos; la decisión sobre `compute` se basa en los números |
+| 3 · Escaneo de secretos | Intermedio | `gitleaks` sobre el historial; hallazgo único analizado y resuelto con un allowlist justificado en `.gitleaks.toml`; rescan limpio |
+
+### Verificación de D5
+
+- [x] Diez pruebas nuevas (unitarias/widget) con `mocktail` y casos límite.
+- [x] Una prueba de integración del flujo crítico (en emulador).
+- [x] Reporte de cobertura generado y explicado.
+- [x] Informe de rendimiento con medición y decisión (medir antes de optimizar).
+- [x] Reglas y secretos revisados; reglas probadas sobre el emulador.
+- [x] Ofuscación del release documentada.
+- [x] `flutter analyze` y la suite en verde.
+
 ## Pruebas
 
-126 pruebas en `test/`:
+136 pruebas unitarias/widget en `test/` (más 1 de integración en `integration_test/`):
 
 | Archivo | Qué verifica |
 |---------|--------------|
@@ -664,6 +754,11 @@ costosas dentro de `build`. Si el cálculo creciera, se mide con
 | `dashboard/dashboard_calculator_test.dart` | Sesión 8: `DashboardCalculator` agrega ingresos/egresos/saldo, agrupa por categoría (orden descendente) y por mes (cronológico), filtra por tipo y por rango, y produce un panel vacío |
 | `dashboard/dashboard_retos_test.dart` | Sesión 8: saldo acumulado por día (Reto 1), variación de egresos frente al mes anterior y división por cero → `null` (Reto 2) y formato CSV con entrecomillado (Reto 3) |
 | `dashboard/dashboard_page_test.dart` | Sesión 8: el panel muestra indicadores y gráficas, el filtro por tipo actualiza el conteo, aparece la línea de saldo (Reto 1) y el botón copia el CSV al portapapeles (Reto 3) |
+| `auth/mocktail_auth_bloc_test.dart` | Sesión 9: `AuthBloc` con `mocktail` — login correcto, fallo de credenciales traducido, sesión restaurada desde el stream y cierre de sesión (verifica las llamadas) |
+| `weather/mocktail_weather_bloc_test.dart` | Sesión 9: `WeatherBloc` con `mocktail` — éxito (`Loading`→`Ready`) y `timeout` (`Loading`→`Failure`), sin llamar a Open-Meteo |
+| `dashboard/dashboard_edge_test.dart` | Sesión 9: casos límite del cálculo — un filtro sin coincidencias da panel vacío y un período con más egresos que ingresos da saldo negativo |
+| `weather/weather_failure_messages_test.dart` | Sesión 9: todo motivo de error del clima tiene un mensaje no vacío y el motivo de red conserva su texto |
+| `rules/firestore.rules.test.mjs` (Node) | Sesión 9 · Reto 1: reglas de Firestore sobre el emulador — lectura propia, lectura ajena, sesión anónima, alta válida, monto no positivo, tipo fuera de catálogo y autor falsificado |
 
 \* La prueba del saldo de la Sesión 1 se reemplazó por `movements_bloc_test.dart`,
 que cubre el mismo flujo de carga y además alta, baja y limpieza.
@@ -690,6 +785,14 @@ Las tres pruebas obligatorias del D1 (estado inicial, alta y baja) están en
   saldo o el botón de exportar.
 - **El saldo del panel no coincide con el de la billetera:** el panel tiene un filtro
   activo (tipo o rango); revisa el período seleccionado.
+- **La prueba de integración falla con «No supported devices connected»:** necesita un
+  emulador o dispositivo; arráncalo antes y usa `-d <id>`. No la reemplaces por una
+  prueba de widget.
+- **Las pruebas de reglas no corren:** requieren el emulador de Firestore; lánzalas con
+  `firebase emulators:exec --only firestore --project demo-wallet "npm test"` desde la
+  raíz (usa el proyecto `demo-*` para no tocar producción).
+- **`gitleaks` marca la API key de Firebase:** no es un secreto (es un identificador
+  público de cliente); está registrada con justificación en `.gitleaks.toml`.
 
 ## Referencias
 
