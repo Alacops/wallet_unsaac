@@ -33,10 +33,26 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
-  # Publicación: AAB firmado en entorno limpio. Solo en la rama de release.
-  build-aab:
+  # Comprueba si el keystore está configurado como secreto. Los secretos solo son
+  # accesibles dentro de un step, así que se expone como salida del job. Si no hay
+  # secreto, el job de firma se OMITE (no falla), evitando correos de error.
+  check-secrets:
     needs: analyze-test
-    if: github.ref == 'refs/heads/sesion-10' || startsWith(github.ref, 'refs/heads/release')
+    runs-on: ubuntu-latest
+    outputs:
+      has_keystore: ${{ steps.check.outputs.has_keystore }}
+    steps:
+      - id: check
+        run: echo "has_keystore=${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}" >> "$GITHUB_OUTPUT"
+
+  # Publicación: AAB firmado en entorno limpio. Solo en la rama de release y solo
+  # si el keystore está cargado en los secretos del repositorio.
+  build-aab:
+    needs: [analyze-test, check-secrets]
+    if: >
+      needs.check-secrets.outputs.has_keystore == 'true' &&
+      (github.ref == 'refs/heads/sesion-10' ||
+       startsWith(github.ref, 'refs/heads/release'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
