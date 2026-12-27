@@ -119,8 +119,7 @@ class _ControlledRepository implements WalletRepository {
   }
 
   @override
-  Future<WalletSummary> loadSummary() async =>
-      throw UnimplementedError();
+  Future<WalletSummary> loadSummary() async => throw UnimplementedError();
   @override
   Stream<WalletSummary> watchMonth(DateTime month) =>
       const Stream<WalletSummary>.empty();
@@ -172,8 +171,7 @@ void main() {
     blocTest<MovementsBloc, MovementsState>(
       'edita un movimiento conservando su posición y recalcula el saldo (Reto 1)',
       build: _buildBloc,
-      act: (bloc) =>
-          bloc.add(MovementUpdated(_income.copyWith(amount: 1500))),
+      act: (bloc) => bloc.add(MovementUpdated(_income.copyWith(amount: 1500))),
       expect: () => [
         MovementsReady(
           WalletSummary(movements: [_income.copyWith(amount: 1500), _expense]),
@@ -188,9 +186,7 @@ void main() {
       act: (bloc) => bloc.add(MovementAdded(_newMovement)),
       expect: () => [
         MovementsReady(WalletSummary(movements: _seed), isSaving: true),
-        MovementsReady(
-          WalletSummary(movements: [..._seed, _newMovement]),
-        ),
+        MovementsReady(WalletSummary(movements: [..._seed, _newMovement])),
       ],
     );
 
@@ -257,8 +253,7 @@ void main() {
         WalletSummary(movements: _seed),
         filter: MovementFilter.income,
       ),
-      act: (bloc) =>
-          bloc.add(const MovementsFilterChanged(MovementFilter.all)),
+      act: (bloc) => bloc.add(const MovementsFilterChanged(MovementFilter.all)),
       verify: (bloc) {
         final state = bloc.state as MovementsReady;
         expect(state.visibleMovements, _seed);
@@ -279,8 +274,7 @@ void main() {
       'emite error cuando falla el alta',
       build: () => MovementsBloc(repository: _FailingRepository()),
       act: (bloc) => bloc.add(MovementAdded(_newMovement)),
-      expect: () =>
-          [const MovementsFailure(MovementsBloc.addFailureMessage)],
+      expect: () => [const MovementsFailure(MovementsBloc.addFailureMessage)],
     );
 
     blocTest<MovementsBloc, MovementsState>(
@@ -399,8 +393,7 @@ class _UpdateFailingRepository implements WalletRepository {
   }
 
   @override
-  Future<WalletSummary> loadSummary() async =>
-      WalletSummary(movements: _seed);
+  Future<WalletSummary> loadSummary() async => WalletSummary(movements: _seed);
   @override
   Stream<WalletSummary> watchSummary() =>
       Stream<WalletSummary>.value(WalletSummary(movements: _seed));

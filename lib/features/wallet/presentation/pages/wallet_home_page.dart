@@ -19,6 +19,7 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 import 'package:wallet_unsaac/features/wallet/presentation/cubits/privacy_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubits/privacy_state.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/financial_health_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/identity_header.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_form_sheet.dart';
@@ -45,9 +46,7 @@ Future<void> _openMovementForm(
     builder: (_) => MovementFormSheet(movement: movement),
   );
   if (result == null) return;
-  bloc.add(
-    movement == null ? MovementAdded(result) : MovementUpdated(result),
-  );
+  bloc.add(movement == null ? MovementAdded(result) : MovementUpdated(result));
 }
 
 /// Confirma antes de enviar un movimiento a la papelera (Sesión 6, Paso 10 ·
@@ -421,6 +420,13 @@ class _SummaryView extends StatelessWidget {
                 summary: summary,
                 hideBalance: privacy.hidden,
                 onTogglePrivacy: () => context.read<PrivacyCubit>().toggle(),
+              ),
+              const SizedBox(height: 12),
+              // Sesión 10 (novedad): salud financiera a partir de la tasa de
+              // ahorro, calculada en el dominio. Respeta la privacidad del saldo.
+              FinancialHealthCard(
+                summary: summary,
+                hideBalance: privacy.hidden,
               ),
               const SizedBox(height: 28),
               Row(

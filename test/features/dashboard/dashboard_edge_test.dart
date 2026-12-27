@@ -29,15 +29,18 @@ void main() {
   test('un filtro sin coincidencias devuelve un panel vacío', () {
     final summary = WalletSummary(
       movements: [
-        _movement('1', 1200, MovementType.income, DateTime(2026, 11, 2), 'Trabajo'),
+        _movement(
+          '1',
+          1200,
+          MovementType.income,
+          DateTime(2026, 11, 2),
+          'Trabajo',
+        ),
         _movement('2', 450, MovementType.income, DateTime(2026, 11, 3), 'Beca'),
       ],
     );
 
-    final data = DashboardCalculator.build(
-      summary,
-      type: MovementType.expense,
-    );
+    final data = DashboardCalculator.build(summary, type: MovementType.expense);
 
     expect(data.isEmpty, isTrue);
     expect(data.balance, 0);
@@ -49,8 +52,20 @@ void main() {
     final summary = WalletSummary(
       movements: [
         _movement('1', 300, MovementType.income, DateTime(2026, 12, 1), 'Beca'),
-        _movement('2', 500, MovementType.expense, DateTime(2026, 12, 2), 'Alquiler'),
-        _movement('3', 120, MovementType.expense, DateTime(2026, 12, 3), 'Comida'),
+        _movement(
+          '2',
+          500,
+          MovementType.expense,
+          DateTime(2026, 12, 2),
+          'Alquiler',
+        ),
+        _movement(
+          '3',
+          120,
+          MovementType.expense,
+          DateTime(2026, 12, 3),
+          'Comida',
+        ),
       ],
     );
 

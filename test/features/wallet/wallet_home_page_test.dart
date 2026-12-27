@@ -88,8 +88,7 @@ class _AddFailingRepository implements WalletRepository {
   );
 
   @override
-  Stream<WalletSummary> watchMonth(DateTime month) =>
-      watchSummary();
+  Stream<WalletSummary> watchMonth(DateTime month) => watchSummary();
 
   @override
   Future<WalletSummary> addMovement(Movement movement) async =>
@@ -128,8 +127,7 @@ Future<void> _pumpHome(
 }) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final prefs = await ThemePreferences.create();
-  final repo =
-      repository ?? InMemoryWalletRepository(latency: Duration.zero);
+  final repo = repository ?? InMemoryWalletRepository(latency: Duration.zero);
 
   await tester.pumpWidget(
     MultiBlocProvider(
@@ -170,16 +168,24 @@ Future<void> _pumpHome(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('estado de éxito muestra el saldo y los movimientos',
-      (tester) async {
+  testWidgets('estado de éxito muestra el saldo y los movimientos', (
+    tester,
+  ) async {
     await _pumpHome(tester);
     await tester.pump(); // procesa el microtask de loadSummary → Success
 
     expect(find.text('S/ 1,274.60'), findsOneWidget);
+
+    // Desde la Sesión 10 la cabecera, el saldo y la tarjeta de salud financiera
+    // empujan la lista bajo el viewport; traemos cada elemento a la vista antes
+    // de comprobarlo (el ListView construye sus hijos de forma perezosa).
+    await tester.scrollUntilVisible(
+      find.text('Últimos movimientos'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Últimos movimientos'), findsOneWidget);
 
-    // El primer movimiento queda bajo el viewport por la cabecera de identidad;
-    // lo traemos a la vista antes de comprobarlo.
     await tester.scrollUntilVisible(
       find.text('Sueldo de prácticas'),
       300,
@@ -188,8 +194,9 @@ void main() {
     expect(find.text('Sueldo de prácticas'), findsOneWidget);
   });
 
-  testWidgets('el botón de ojo oculta y muestra el saldo (Reto 2)',
-      (tester) async {
+  testWidgets('el botón de ojo oculta y muestra el saldo (Reto 2)', (
+    tester,
+  ) async {
     await _pumpHome(tester);
     await tester.pump();
 
@@ -202,23 +209,27 @@ void main() {
     expect(find.byTooltip('Mostrar saldo'), findsOneWidget);
   });
 
-  testWidgets('estado de error muestra mensaje y botón Reintentar (Reto 3)',
-      (tester) async {
+  testWidgets('estado de error muestra mensaje y botón Reintentar (Reto 3)', (
+    tester,
+  ) async {
     await _pumpHome(tester, repository: _FailingRepository());
     await tester.pump();
 
-    expect(
-      find.text(MovementsBloc.loadFailureMessage),
-      findsOneWidget,
-    );
+    expect(find.text(MovementsBloc.loadFailureMessage), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
   });
 
-  testWidgets('fallo de alta muestra SnackBar y conserva la lista (Reto 3)',
-      (tester) async {
+  testWidgets('fallo de alta muestra SnackBar y conserva la lista (Reto 3)', (
+    tester,
+  ) async {
     await _pumpHome(tester, repository: _AddFailingRepository());
     await tester.pump(); // procesa la carga inicial exitosa
 
+    await tester.scrollUntilVisible(
+      find.text('Últimos movimientos'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Últimos movimientos'), findsOneWidget);
 
     // Abre el formulario desde el FAB, lo completa y guarda (Sesión 6).

@@ -22,9 +22,8 @@ void main() {
   group('WeatherBloc', () {
     blocTest<WeatherBloc, WeatherState>(
       'consulta y emite carga y clima',
-      build: () => WeatherBloc(
-        repository: FakeWeatherRepository(result: _weather),
-      ),
+      build: () =>
+          WeatherBloc(repository: FakeWeatherRepository(result: _weather)),
       act: (bloc) => bloc.add(const WeatherRequested()),
       expect: () => [const WeatherLoading(), WeatherReady(_weather)],
     );

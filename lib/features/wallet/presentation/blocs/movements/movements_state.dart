@@ -59,10 +59,12 @@ final class MovementsReady extends MovementsState {
   List<Movement> get visibleMovements {
     final byType = switch (filter) {
       MovementFilter.all => summary.movements,
-      MovementFilter.income =>
-        summary.movements.where((movement) => movement.isIncome),
-      MovementFilter.expense =>
-        summary.movements.where((movement) => !movement.isIncome),
+      MovementFilter.income => summary.movements.where(
+        (movement) => movement.isIncome,
+      ),
+      MovementFilter.expense => summary.movements.where(
+        (movement) => !movement.isIncome,
+      ),
     };
     final term = query.trim().toLowerCase();
     if (term.isEmpty) return byType.toList();

@@ -46,8 +46,9 @@ Future<void> _pumpApp(
 }
 
 void main() {
-  testWidgets('el formulario de acceso valida correo y contraseña',
-      (tester) async {
+  testWidgets('el formulario de acceso valida correo y contraseña', (
+    tester,
+  ) async {
     await _pumpApp(tester, _unauthenticated());
 
     expect(find.text('Inicia sesión'), findsOneWidget);
@@ -106,8 +107,9 @@ void main() {
     expect(find.text(AuthMessages.invalidCredentials), findsOneWidget);
   });
 
-  testWidgets('el registro exige que las contraseñas coincidan',
-      (tester) async {
+  testWidgets('el registro exige que las contraseñas coincidan', (
+    tester,
+  ) async {
     await _pumpApp(tester, _unauthenticated());
 
     await tester.ensureVisible(find.byKey(const Key('login_register')));
@@ -135,8 +137,9 @@ void main() {
     expect(find.text('Las contraseñas no coinciden.'), findsOneWidget);
   });
 
-  testWidgets('una sesión expirada avisa y vuelve al login (Reto 3)',
-      (tester) async {
+  testWidgets('una sesión expirada avisa y vuelve al login (Reto 3)', (
+    tester,
+  ) async {
     final controller = StreamController<AuthUser?>.broadcast();
     addTearDown(controller.close);
     final repository = FakeAuthRepository(stream: controller.stream);

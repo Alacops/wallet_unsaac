@@ -25,12 +25,17 @@ class WeatherException implements Exception {
 
 /// Mensajes estables para la interfaz.
 abstract final class WeatherMessages {
-  static const String network = 'Sin conexión. Revisa tu red e inténtalo de nuevo.';
-  static const String timeout = 'El servicio tardó demasiado. Inténtalo de nuevo.';
-  static const String unauthorized = 'El servicio rechazó la credencial de acceso.';
+  static const String network =
+      'Sin conexión. Revisa tu red e inténtalo de nuevo.';
+  static const String timeout =
+      'El servicio tardó demasiado. Inténtalo de nuevo.';
+  static const String unauthorized =
+      'El servicio rechazó la credencial de acceso.';
   static const String notFound = 'No se encontró el recurso solicitado.';
-  static const String server = 'El servicio externo no está disponible en este momento.';
-  static const String invalidResponse = 'La respuesta del servicio no tiene el formato esperado.';
+  static const String server =
+      'El servicio externo no está disponible en este momento.';
+  static const String invalidResponse =
+      'La respuesta del servicio no tiene el formato esperado.';
   static const String unknown = 'Ocurrió un error inesperado.';
 
   static String forReason(WeatherFailureReason reason) => switch (reason) {

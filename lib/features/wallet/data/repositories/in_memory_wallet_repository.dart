@@ -77,9 +77,7 @@ class InMemoryWalletRepository implements WalletRepository {
     await _simulateNetwork();
     final index = _movements.indexWhere((item) => item.id == movementId);
     if (index != -1) {
-      _movements[index] = _movements[index].copyWith(
-        deletedAt: DateTime.now(),
-      );
+      _movements[index] = _movements[index].copyWith(deletedAt: DateTime.now());
     }
     return _emit();
   }

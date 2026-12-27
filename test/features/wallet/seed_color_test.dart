@@ -34,8 +34,9 @@ void main() {
   });
 
   group('SeedColorSelector', () {
-    testWidgets('tocar un color actualiza el color semilla del ThemeCubit',
-        (tester) async {
+    testWidgets('tocar un color actualiza el color semilla del ThemeCubit', (
+      tester,
+    ) async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final prefs = await ThemePreferences.create();
       final cubit = ThemeCubit(prefs);
@@ -43,9 +44,7 @@ void main() {
       await tester.pumpWidget(
         BlocProvider.value(
           value: cubit,
-          child: const MaterialApp(
-            home: Scaffold(body: SeedColorSelector()),
-          ),
+          child: const MaterialApp(home: Scaffold(body: SeedColorSelector())),
         ),
       );
 

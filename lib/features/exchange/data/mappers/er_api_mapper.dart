@@ -29,8 +29,10 @@ abstract final class ErApiMapper {
     }
     final unix = json['time_last_update_unix'];
     final date = unix is num
-        ? DateTime.fromMillisecondsSinceEpoch(unix.toInt() * 1000, isUtc: true)
-            .toLocal()
+        ? DateTime.fromMillisecondsSinceEpoch(
+            unix.toInt() * 1000,
+            isUtc: true,
+          ).toLocal()
         : DateTime.now();
     return ExchangeRate(
       base: base,

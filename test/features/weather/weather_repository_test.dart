@@ -28,7 +28,9 @@ OpenMeteoWeatherRepository _repository(MockClient client, {int retries = 1}) {
 void main() {
   group('OpenMeteoWeatherRepository', () {
     test('decodifica una respuesta correcta', () async {
-      final client = MockClient((_) async => http.Response(jsonEncode(_json), 200));
+      final client = MockClient(
+        (_) async => http.Response(jsonEncode(_json), 200),
+      );
       final weather = await _repository(client).fetchCurrentWeather();
 
       expect(weather.city, 'Cusco');

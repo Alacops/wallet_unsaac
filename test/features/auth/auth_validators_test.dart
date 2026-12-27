@@ -28,10 +28,7 @@ void main() {
         AuthValidators.confirmPassword('wallet124', 'wallet123'),
         'Las contraseñas no coinciden.',
       );
-      expect(
-        AuthValidators.confirmPassword('wallet123', 'wallet123'),
-        isNull,
-      );
+      expect(AuthValidators.confirmPassword('wallet123', 'wallet123'), isNull);
     });
   });
 }

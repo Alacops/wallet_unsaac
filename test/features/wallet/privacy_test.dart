@@ -45,14 +45,14 @@ void main() {
     );
 
     Widget wrap({required bool hideBalance}) => MaterialApp(
-          home: Scaffold(
-            body: BalanceCard(
-              summary: summary,
-              hideBalance: hideBalance,
-              onTogglePrivacy: () {},
-            ),
-          ),
-        );
+      home: Scaffold(
+        body: BalanceCard(
+          summary: summary,
+          hideBalance: hideBalance,
+          onTogglePrivacy: () {},
+        ),
+      ),
+    );
 
     testWidgets('muestra el importe cuando no está oculto', (tester) async {
       await tester.pumpWidget(wrap(hideBalance: false));

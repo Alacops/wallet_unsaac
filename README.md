@@ -31,6 +31,15 @@ Aplicativo de finanzas personales para Android del curso *Desarrollo de Software
   **tres retos**: **edición optimista con rollback**, **búsqueda por texto** y
   **papelera con restauración**.
 
+- **Sesión 10 (cierre de D4 · entregable E4):** **publicación en Google Play**.
+  Versionado `10.0.0+10`, **keystore** de release y **firma condicional** en Gradle
+  (credenciales fuera de git), **App Bundle firmado y ofuscado** (`app-release.aab`,
+  *jar verified*) verificado con `bundletool`, documentación de publicación y de la
+  ficha de Play. **Detalle novedoso:** tarjeta de **salud financiera** (tasa de
+  ahorro con niveles y consejos, anillo animado). Incluye los **tres retos**:
+  publicación controlada (documentada), **integración continua** (GitHub Actions
+  con firma por secretos) y **flavors de entorno** (`--dart-define` + receta Gradle).
+
 - **Autor:** 021501@unsaac.edu.pe
 - **Docente:** Mtro. Ing. Yover Collantes Valer
 - **Semestre:** 2026-II
@@ -39,9 +48,10 @@ Aplicativo de finanzas personales para Android del curso *Desarrollo de Software
 
 ```
 flutter analyze   →  No issues found!
-flutter test      →  +136: All tests passed!
+flutter test      →  +149: All tests passed!
 flutter test --coverage        →  75.52 % de líneas (2061/2729)
 integration_test (en emulador) →  1 prueba del flujo crítico en verde
+flutter build appbundle --release --obfuscate  →  app-release.aab firmado (jar verified)
 ```
 
 ## Entorno
@@ -61,7 +71,7 @@ Dependencias del flujo: `flutter_bloc`, `equatable`, `firebase_core`, `firebase_
 ```bash
 flutter pub get      # instalar dependencias
 flutter analyze      # análisis estático (debe salir "No issues found!")
-flutter test         # 87 pruebas (dominio, blocs, Cubits, widgets, navegación, Firestore y CRUD reactivo)
+flutter test         # 149 pruebas (dominio, blocs, Cubits, widgets, navegación, Firestore, CRUD, APIs, panel y salud financiera)
 flutter run          # ejecutar en emulador o dispositivo Android
 ```
 
@@ -730,9 +740,79 @@ dart run benchmark/dashboard_benchmark.dart
 - [x] Ofuscación del release documentada.
 - [x] `flutter analyze` y la suite en verde.
 
+## Publicación en Google Play y cierre (Sesión 10 · E4)
+
+La Sesión 10 cierra la Unidad Didáctica II con el **producto final publicable**:
+un App Bundle firmado, verificado y listo para la pista de prueba interna de Play.
+
+### Versionado y firma
+
+- `pubspec.yaml` → `version: 10.0.0+10` (`versionName` 10.0.0, `versionCode` 10).
+  Cada subida a Play necesita un `versionCode` mayor; no se reutiliza.
+- Keystore de release en `android/keystore/wallet-unsaac.jks` y credenciales en
+  `android/key.properties`, **ambos fuera de git** (`.gitignore`). La plantilla sin
+  secretos es `android/key.properties.example`.
+- `android/app/build.gradle.kts` firma el release con la clave si existe
+  `key.properties`; si no, cae a debug para no bloquear el desarrollo. **Nunca** se
+  publica un AAB firmado con debug.
+
+### Compilar y verificar
+
+```bash
+flutter build appbundle --release --obfuscate --split-debug-info=build/symbols
+#  → build/app/outputs/bundle/release/app-release.aab   (firmado, jar verified)
+#  → build/symbols/                                      (símbolos de ofuscación)
+
+java -jar bundletool.jar build-apks \
+  --bundle=build/app/outputs/bundle/release/app-release.aab \
+  --output=build/wallet.apks --mode=universal
+java -jar bundletool.jar install-apks --apks=build/wallet.apks
+```
+
+La firma se comprobó con `jarsigner -verify` (**jar verified**, firmante
+`CN=Alain Armando Condori Contreras`, coincide con el keystore). Los pasos de Play
+Console (ficha, seguridad de datos, pista interna) son administrativos y se
+documentan en [`docs/publicacion.md`](docs/publicacion.md) y
+[`docs/checklist_publicacion.md`](docs/checklist_publicacion.md).
+
+### Detalle novedoso: salud financiera
+
+La pantalla principal muestra una tarjeta de **salud financiera** con la **tasa de
+ahorro** del período (saldo ÷ ingresos) en un **anillo animado**, con nivel
+(Excelente / Buena / Ajustada / En riesgo) y un consejo accionable. La métrica se
+calcula en el dominio (`FinancialHealth.fromSummary`, pura y testeable); el anillo
+va envuelto en `RepaintBoundary` (criterio de rendimiento de la Sesión 9) y respeta
+la **privacidad** del saldo (si el saldo está oculto, el anillo también).
+
+### Los tres retos (Sesión 10)
+
+| Reto | Nivel | Cómo se resolvió |
+|------|-------|------------------|
+| 1 · Publicación pública controlada | Avanzado | procedimiento documentado en `docs/publicacion.md` (grupo cerrado, tiempos de revisión, sin datos reales); los pasos requieren cuenta de desarrollador |
+| 2 · Integración continua | Intermedio | `.github/workflows/ci.yml`: `analyze`+`test` siempre; en la rama de release reconstruye el keystore desde **secretos** y compila el AAB firmado en entorno limpio, guardando AAB y símbolos como artefactos |
+| 3 · Flavors de entorno | Intermedio | `lib/core/config/app_flavor.dart` lee `--dart-define=FLAVOR=dev\|prod` (cinta "DEV", título y `applicationId` distintos); la receta Gradle de `productFlavors` se documenta en `docs/manual_tecnico.md` |
+
+### Documentación de E4
+
+- Manual de usuario: [`docs/manual_usuario.md`](docs/manual_usuario.md)
+- Manual técnico: [`docs/manual_tecnico.md`](docs/manual_tecnico.md)
+- Guion del video: [`docs/guion_video.md`](docs/guion_video.md)
+- Póster: [`docs/poster.md`](docs/poster.md)
+
+### Verificación de E4
+
+- [x] Producto final funcionando (flujo completo).
+- [x] AAB firmado y ofuscado, verificado con `bundletool` y `jarsigner`.
+- [x] Versionado incrementado; keystore y credenciales fuera de git.
+- [x] CI que analiza, prueba y compila el AAB con secretos (Reto 2).
+- [x] Flavors de entorno por `--dart-define` (Reto 3).
+- [x] Manuales, guion de video y póster.
+- [x] Detalle novedoso (salud financiera) con lógica en el dominio y pruebas.
+- [x] `flutter analyze` y la suite (**149**) en verde.
+
 ## Pruebas
 
-136 pruebas unitarias/widget en `test/` (más 1 de integración en `integration_test/`):
+149 pruebas unitarias/widget en `test/` (más 1 de integración en `integration_test/`):
 
 | Archivo | Qué verifica |
 |---------|--------------|
@@ -759,6 +839,9 @@ dart run benchmark/dashboard_benchmark.dart
 | `dashboard/dashboard_edge_test.dart` | Sesión 9: casos límite del cálculo — un filtro sin coincidencias da panel vacío y un período con más egresos que ingresos da saldo negativo |
 | `weather/weather_failure_messages_test.dart` | Sesión 9: todo motivo de error del clima tiene un mensaje no vacío y el motivo de red conserva su texto |
 | `rules/firestore.rules.test.mjs` (Node) | Sesión 9 · Reto 1: reglas de Firestore sobre el emulador — lectura propia, lectura ajena, sesión anónima, alta válida, monto no positivo, tipo fuera de catálogo y autor falsificado |
+| `wallet/financial_health_test.dart` | Sesión 10: `FinancialHealth.fromSummary` — niveles por tasa de ahorro (excelente/buena/ajustada/riesgo), sin datos, gasto sin ingresos y consejos no vacíos |
+| `wallet/financial_health_card_test.dart` | Sesión 10: la tarjeta muestra nivel y porcentaje cuando el saldo es visible y los oculta (candado) cuando está oculto |
+| `core/app_flavor_test.dart` | Sesión 10 · Reto 3: `AppFlavor.fromName` (alias de dev, caída a prod), sufijos de `applicationId`/título y `current` por defecto prod |
 
 \* La prueba del saldo de la Sesión 1 se reemplazó por `movements_bloc_test.dart`,
 que cubre el mismo flujo de carga y además alta, baja y limpieza.
@@ -793,6 +876,14 @@ Las tres pruebas obligatorias del D1 (estado inicial, alta y baja) están en
   raíz (usa el proyecto `demo-*` para no tocar producción).
 - **`gitleaks` marca la API key de Firebase:** no es un secreto (es un identificador
   público de cliente); está registrada con justificación en `.gitleaks.toml`.
+- **`Keystore file not found` al compilar el release:** `storeFile` en
+  `key.properties` es relativo a `android/app/`; usa `../keystore/wallet-unsaac.jks`.
+  Si falta `key.properties`, el release se firma con debug (no publicable en Play).
+- **Una prueba de la home no encuentra «Últimos movimientos» o el estado vacío:**
+  desde la Sesión 10 la tarjeta de salud financiera desplaza contenido fuera del
+  `ListView` perezoso; usa `tester.scrollUntilVisible(...)` antes de buscarlo.
+- **La cinta «DEV» aparece en la app:** se compiló con `--dart-define=FLAVOR=dev`;
+  para producción omite la bandera o usa `FLAVOR=prod`.
 
 ## Referencias
 

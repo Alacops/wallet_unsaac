@@ -31,9 +31,9 @@ void main() {
     });
 
     test('un valor corrupto no rompe el arranque y cae en system', () async {
-      SharedPreferences.setMockInitialValues(
-        <String, Object>{'wallet.theme_mode': 'valor_invalido'},
-      );
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'wallet.theme_mode': 'valor_invalido',
+      });
       final prefs = await buildPreferences();
 
       expect(prefs.loadMode(), ThemeMode.system);
@@ -50,9 +50,9 @@ void main() {
 
   group('ThemeCubit', () {
     test('recupera el modo persistido como estado inicial', () async {
-      SharedPreferences.setMockInitialValues(
-        <String, Object>{'wallet.theme_mode': 'dark'},
-      );
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'wallet.theme_mode': 'dark',
+      });
       final prefs = await buildPreferences();
       final cubit = ThemeCubit(prefs);
 
@@ -60,26 +60,28 @@ void main() {
       await cubit.close();
     });
 
-    test('toggle recorre claro → oscuro → sistema → claro y persiste',
-        () async {
-      SharedPreferences.setMockInitialValues(
-        <String, Object>{'wallet.theme_mode': 'light'},
-      );
-      final prefs = await buildPreferences();
-      final cubit = ThemeCubit(prefs);
+    test(
+      'toggle recorre claro → oscuro → sistema → claro y persiste',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          'wallet.theme_mode': 'light',
+        });
+        final prefs = await buildPreferences();
+        final cubit = ThemeCubit(prefs);
 
-      await cubit.toggle();
-      expect(cubit.state.mode, ThemeMode.dark);
-      await cubit.toggle();
-      expect(cubit.state.mode, ThemeMode.system);
-      await cubit.toggle();
-      expect(cubit.state.mode, ThemeMode.light);
+        await cubit.toggle();
+        expect(cubit.state.mode, ThemeMode.dark);
+        await cubit.toggle();
+        expect(cubit.state.mode, ThemeMode.system);
+        await cubit.toggle();
+        expect(cubit.state.mode, ThemeMode.light);
 
-      // Lo último emitido también quedó persistido.
-      final reopened = await buildPreferences();
-      expect(reopened.loadMode(), ThemeMode.light);
-      await cubit.close();
-    });
+        // Lo último emitido también quedó persistido.
+        final reopened = await buildPreferences();
+        expect(reopened.loadMode(), ThemeMode.light);
+        await cubit.close();
+      },
+    );
 
     test('setSeedColor cambia y persiste el color semilla', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});

@@ -63,7 +63,9 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
         final current = state;
         return MovementsReady(
           summary,
-          filter: current is MovementsReady ? current.filter : MovementFilter.all,
+          filter: current is MovementsReady
+              ? current.filter
+              : MovementFilter.all,
           query: current is MovementsReady ? current.query : '',
         );
       },
@@ -107,8 +109,10 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       return;
     }
     final optimistic = current.summary.movements
-        .map((movement) =>
-            movement.id == event.movement.id ? event.movement : movement)
+        .map(
+          (movement) =>
+              movement.id == event.movement.id ? event.movement : movement,
+        )
         .toList(growable: false);
     emit(current.copyWith(summary: WalletSummary(movements: optimistic)));
     try {

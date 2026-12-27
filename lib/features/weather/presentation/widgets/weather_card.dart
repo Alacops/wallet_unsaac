@@ -185,7 +185,11 @@ class _StaleBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.history_rounded, size: 14, color: scheme.onTertiaryContainer),
+            Icon(
+              Icons.history_rounded,
+              size: 14,
+              color: scheme.onTertiaryContainer,
+            ),
             const SizedBox(width: 6),
             Text(
               'Desactualizado',

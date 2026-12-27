@@ -105,7 +105,9 @@ class FirestoreWalletRepository implements WalletRepository {
       ..remove('createdAt')
       ..remove('createdBy')
       ..['updatedAt'] = FieldValue.serverTimestamp();
-    await _transactions(uid).doc(movement.id).set(data, SetOptions(merge: true));
+    await _transactions(uid)
+        .doc(movement.id)
+        .set(data, SetOptions(merge: true));
     return loadSummary();
   }
 

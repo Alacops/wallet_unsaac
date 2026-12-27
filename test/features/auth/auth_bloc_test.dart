@@ -139,8 +139,9 @@ void main() {
     blocTest<AuthBloc, AuthState>(
       'la recuperación de contraseña emite un mensaje genérico (Reto 1)',
       build: () => AuthBloc(repository: FakeAuthRepository()),
-      act: (bloc) =>
-          bloc.add(const AuthPasswordResetRequested('estudiante@unsaac.edu.pe')),
+      act: (bloc) => bloc.add(
+        const AuthPasswordResetRequested('estudiante@unsaac.edu.pe'),
+      ),
       expect: () => [
         const AuthUnauthenticated(message: AuthBloc.resetEmailSentMessage),
       ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wallet_unsaac/core/config/app_flavor.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/router/app_router.dart';
 import 'package:wallet_unsaac/core/theme/app_theme.dart';
@@ -99,8 +100,7 @@ class WalletApp extends StatelessWidget {
           create: (_) => weatherRepository ?? OpenMeteoWeatherRepository(),
         ),
         RepositoryProvider<ExchangeRepository>(
-          create: (_) =>
-              exchangeRepository ?? ErApiExchangeRepository(),
+          create: (_) => exchangeRepository ?? ErApiExchangeRepository(),
         ),
       ],
       child: MultiBlocProvider(
@@ -182,8 +182,9 @@ class _WalletViewState extends State<_WalletView> {
   Widget build(BuildContext context) {
     return BlocBuilder<ThemeCubit, ThemeState>(
       builder: (context, themeState) {
+        final flavor = AppFlavor.current;
         return MaterialApp.router(
-          title: 'Wallet UNSAAC',
+          title: 'Wallet UNSAAC${flavor.labelSuffix}',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(themeState.seedColor),
           darkTheme: AppTheme.dark(themeState.seedColor),
@@ -191,6 +192,16 @@ class _WalletViewState extends State<_WalletView> {
           scaffoldMessengerKey: _messengerKey,
           routerConfig: _router.router,
           builder: (context, child) {
+            // Reto 3: en el entorno dev una cinta "DEV" evita confundir la app de
+            // desarrollo con la de producción durante las pruebas.
+            final content = flavor.isDev
+                ? Banner(
+                    location: BannerLocation.topEnd,
+                    message: 'DEV',
+                    color: Colors.deepOrange,
+                    child: child ?? const SizedBox.shrink(),
+                  )
+                : child ?? const SizedBox.shrink();
             return BlocListener<AuthBloc, AuthState>(
               listenWhen: (previous, current) {
                 final message = _messageOf(current);
@@ -215,7 +226,7 @@ class _WalletViewState extends State<_WalletView> {
                     ),
                   );
               },
-              child: child ?? const SizedBox.shrink(),
+              child: content,
             );
           },
         );

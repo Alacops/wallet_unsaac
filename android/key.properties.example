@@ -1,0 +1,10 @@
+# Plantilla de credenciales de firma (Sesión 10).
+# Copiar como android/key.properties y completar con los valores reales.
+# NUNCA subir android/key.properties ni el .jks al repositorio: el .gitignore
+# ya excluye key.properties, *.jks y *.keystore.
+#
+# storeFile se resuelve desde android/app/, por eso el prefijo ../keystore/.
+storePassword=cambia-esta-contrasena
+keyPassword=cambia-esta-contrasena
+keyAlias=wallet-unsaac
+storeFile=../keystore/wallet-unsaac.jks

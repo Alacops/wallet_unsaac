@@ -19,9 +19,8 @@ void main() {
   group('ExchangeBloc', () {
     blocTest<ExchangeBloc, ExchangeState>(
       'consulta y emite carga y tipo de cambio',
-      build: () => ExchangeBloc(
-        repository: FakeExchangeRepository(result: _rate),
-      ),
+      build: () =>
+          ExchangeBloc(repository: FakeExchangeRepository(result: _rate)),
       act: (bloc) => bloc.add(const ExchangeRequested()),
       expect: () => [const ExchangeLoading(), ExchangeReady(_rate)],
     );

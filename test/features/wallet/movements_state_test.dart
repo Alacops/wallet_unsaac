@@ -6,13 +6,13 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 /// Igualdad por valor de las entidades y de los estados. Sin esta igualdad el
 /// bloc emitiría estados redundantes y las pruebas del bloc fallarían.
 Movement _movement(String id) => Movement(
-      id: id,
-      title: 'Sueldo de prácticas',
-      category: 'Trabajo',
-      amount: 1200,
-      type: MovementType.income,
-      date: DateTime(2026, 11, 2),
-    );
+  id: id,
+  title: 'Sueldo de prácticas',
+  category: 'Trabajo',
+  amount: 1200,
+  type: MovementType.income,
+  date: DateTime(2026, 11, 2),
+);
 
 void main() {
   group('Igualdad por valor', () {
@@ -38,16 +38,19 @@ void main() {
       expect(a, isNot(equals(b)));
     });
 
-    test('MovementsFailure compara por mensaje; Initial y Loading difieren', () {
-      expect(
-        const MovementsFailure('falló'),
-        equals(const MovementsFailure('falló')),
-      );
-      expect(const MovementsInitial(), equals(const MovementsInitial()));
-      expect(
-        const MovementsInitial(),
-        isNot(equals(const MovementsLoading())),
-      );
-    });
+    test(
+      'MovementsFailure compara por mensaje; Initial y Loading difieren',
+      () {
+        expect(
+          const MovementsFailure('falló'),
+          equals(const MovementsFailure('falló')),
+        );
+        expect(const MovementsInitial(), equals(const MovementsInitial()));
+        expect(
+          const MovementsInitial(),
+          isNot(equals(const MovementsLoading())),
+        );
+      },
+    );
   });
 }

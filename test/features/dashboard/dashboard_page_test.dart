@@ -13,7 +13,8 @@ Future<void> _pumpDashboard(WidgetTester tester) async {
     MaterialApp(
       home: BlocProvider<MovementsBloc>(
         create: (_) =>
-            MovementsBloc(repository: repository)..add(const MovementsStarted()),
+            MovementsBloc(repository: repository)
+              ..add(const MovementsStarted()),
         child: const DashboardPage(),
       ),
     ),

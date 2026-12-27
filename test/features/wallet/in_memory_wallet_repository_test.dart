@@ -44,48 +44,53 @@ void main() {
       expect(events.last.movements.single.id, 'tx-1');
     });
 
-    test('watchMonth solo trae los movimientos del mes pedido (Reto 1)', () async {
-      final repository = InMemoryWalletRepository(
-        latency: Duration.zero,
-        movements: <Movement>[
-          _movement(id: 'nov-1', date: DateTime(2026, 11, 3)),
-          _movement(id: 'nov-2', date: DateTime(2026, 11, 28)),
-          _movement(id: 'oct-1', date: DateTime(2026, 10, 30)),
-          _movement(id: 'dic-1', date: DateTime(2026, 12, 1)),
-        ],
-      );
-      addTearDown(repository.dispose);
+    test(
+      'watchMonth solo trae los movimientos del mes pedido (Reto 1)',
+      () async {
+        final repository = InMemoryWalletRepository(
+          latency: Duration.zero,
+          movements: <Movement>[
+            _movement(id: 'nov-1', date: DateTime(2026, 11, 3)),
+            _movement(id: 'nov-2', date: DateTime(2026, 11, 28)),
+            _movement(id: 'oct-1', date: DateTime(2026, 10, 30)),
+            _movement(id: 'dic-1', date: DateTime(2026, 12, 1)),
+          ],
+        );
+        addTearDown(repository.dispose);
 
-      final summary = await repository.watchMonth(DateTime(2026, 11)).first;
+        final summary = await repository.watchMonth(DateTime(2026, 11)).first;
 
-      final ids = summary.movements.map((movement) => movement.id).toList();
-      expect(ids, containsAll(<String>['nov-1', 'nov-2']));
-      expect(ids, isNot(contains('oct-1')));
-      expect(ids, isNot(contains('dic-1')));
-    });
+        final ids = summary.movements.map((movement) => movement.id).toList();
+        expect(ids, containsAll(<String>['nov-1', 'nov-2']));
+        expect(ids, isNot(contains('oct-1')));
+        expect(ids, isNot(contains('dic-1')));
+      },
+    );
 
-    test('softDelete oculta el movimiento pero conserva el documento (Reto 2)',
-        () async {
-      final repository = InMemoryWalletRepository(
-        latency: Duration.zero,
-        movements: <Movement>[
-          _movement(id: 'tx-1', date: DateTime(2026, 11, 2)),
-          _movement(id: 'tx-2', date: DateTime(2026, 11, 3)),
-        ],
-      );
-      addTearDown(repository.dispose);
+    test(
+      'softDelete oculta el movimiento pero conserva el documento (Reto 2)',
+      () async {
+        final repository = InMemoryWalletRepository(
+          latency: Duration.zero,
+          movements: <Movement>[
+            _movement(id: 'tx-1', date: DateTime(2026, 11, 2)),
+            _movement(id: 'tx-2', date: DateTime(2026, 11, 3)),
+          ],
+        );
+        addTearDown(repository.dispose);
 
-      final before = await repository.loadSummary();
-      expect(before.movements, hasLength(2));
+        final before = await repository.loadSummary();
+        expect(before.movements, hasLength(2));
 
-      final after = await repository.softDelete('tx-1');
+        final after = await repository.softDelete('tx-1');
 
-      expect(after.movements, hasLength(1));
-      expect(after.movements.single.id, 'tx-2');
-      // El id no se pierde: un borrado lógico repetido es idempotente y la
-      // papelera se puede reconstruir desde el documento conservado.
-      final again = await repository.softDelete('tx-1');
-      expect(again.movements, hasLength(1));
-    });
+        expect(after.movements, hasLength(1));
+        expect(after.movements.single.id, 'tx-2');
+        // El id no se pierde: un borrado lógico repetido es idempotente y la
+        // papelera se puede reconstruir desde el documento conservado.
+        final again = await repository.softDelete('tx-1');
+        expect(again.movements, hasLength(1));
+      },
+    );
   });
 }

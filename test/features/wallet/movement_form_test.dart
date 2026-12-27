@@ -51,17 +51,26 @@ Future<void> _pumpHome(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('el estado vacío se muestra con una acción para crear',
-      (tester) async {
+  testWidgets('el estado vacío se muestra con una acción para crear', (
+    tester,
+  ) async {
     await _pumpHome(tester);
 
+    // Desde la Sesión 10 la tarjeta de salud financiera desplaza el estado vacío
+    // bajo el viewport; lo traemos a la vista antes de comprobarlo.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('empty_movements')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const Key('empty_movements')), findsOneWidget);
     expect(find.text('Todavía no registraste movimientos.'), findsOneWidget);
     expect(find.byKey(const Key('add_movement')), findsOneWidget);
   });
 
-  testWidgets('el formulario crea una transacción y actualiza la lista',
-      (tester) async {
+  testWidgets('el formulario crea una transacción y actualiza la lista', (
+    tester,
+  ) async {
     await _pumpHome(tester);
 
     await tester.tap(find.byKey(const Key('add_movement')));
@@ -78,13 +87,17 @@ void main() {
     await tester.tap(find.byKey(const Key('movement_save')));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('Almuerzo'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Almuerzo'), findsOneWidget);
     expect(find.byKey(const Key('empty_movements')), findsNothing);
-    expect(find.text('1 registros'), findsOneWidget);
+    expect(find.text('1 registros', skipOffstage: false), findsOneWidget);
   });
 
-  testWidgets('el formulario no se cierra si falta el título',
-      (tester) async {
+  testWidgets('el formulario no se cierra si falta el título', (tester) async {
     await _pumpHome(tester);
 
     await tester.tap(find.byKey(const Key('add_movement')));
@@ -99,6 +112,10 @@ void main() {
     // La hoja sigue abierta y muestra el mensaje de validación.
     expect(find.text('Nueva transacción'), findsOneWidget);
     expect(find.text('Escribe un título.'), findsOneWidget);
-    expect(find.byKey(const Key('empty_movements')), findsOneWidget);
+    // El historial detrás de la hoja sigue vacío (construido aunque offstage).
+    expect(
+      find.byKey(const Key('empty_movements'), skipOffstage: false),
+      findsOneWidget,
+    );
   });
 }

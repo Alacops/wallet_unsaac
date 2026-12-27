@@ -23,11 +23,15 @@ class ExchangeException implements Exception {
 }
 
 abstract final class ExchangeMessages {
-  static const String network = 'Sin conexión. Revisa tu red e inténtalo de nuevo.';
-  static const String timeout = 'El servicio tardó demasiado. Inténtalo de nuevo.';
+  static const String network =
+      'Sin conexión. Revisa tu red e inténtalo de nuevo.';
+  static const String timeout =
+      'El servicio tardó demasiado. Inténtalo de nuevo.';
   static const String notFound = 'No se encontró el tipo de cambio solicitado.';
-  static const String server = 'El servicio de cambio no está disponible ahora.';
-  static const String invalidResponse = 'La respuesta del servicio no tiene el formato esperado.';
+  static const String server =
+      'El servicio de cambio no está disponible ahora.';
+  static const String invalidResponse =
+      'La respuesta del servicio no tiene el formato esperado.';
   static const String unknown = 'Ocurrió un error inesperado.';
 
   static String forReason(ExchangeFailureReason reason) => switch (reason) {

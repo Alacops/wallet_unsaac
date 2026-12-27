@@ -87,9 +87,8 @@ void main() {
   blocTest<AuthBloc, AuthState>(
     'observa la sesión restaurada desde el stream simulado',
     build: () {
-      when(
-        () => repository.authStateChanges(),
-      ).thenAnswer((_) => Stream<AuthUser?>.value(_user));
+      when(() => repository.authStateChanges())
+          .thenAnswer((_) => Stream<AuthUser?>.value(_user));
       return AuthBloc(repository: repository);
     },
     act: (bloc) => bloc.add(const AuthStarted()),

@@ -25,10 +25,34 @@ void main() {
     test('acumula el saldo por día en orden cronológico', () {
       final summary = WalletSummary(
         movements: [
-          _movement('1', 1000, MovementType.income, DateTime(2026, 11, 1), 'Trabajo'),
-          _movement('2', 400, MovementType.expense, DateTime(2026, 11, 2), 'Comida'),
-          _movement('3', 100, MovementType.expense, DateTime(2026, 11, 2), 'Bus'),
-          _movement('4', 250, MovementType.income, DateTime(2026, 11, 3), 'Beca'),
+          _movement(
+            '1',
+            1000,
+            MovementType.income,
+            DateTime(2026, 11, 1),
+            'Trabajo',
+          ),
+          _movement(
+            '2',
+            400,
+            MovementType.expense,
+            DateTime(2026, 11, 2),
+            'Comida',
+          ),
+          _movement(
+            '3',
+            100,
+            MovementType.expense,
+            DateTime(2026, 11, 2),
+            'Bus',
+          ),
+          _movement(
+            '4',
+            250,
+            MovementType.income,
+            DateTime(2026, 11, 3),
+            'Beca',
+          ),
         ],
       );
 
@@ -45,7 +69,9 @@ void main() {
     });
 
     test('un resumen vacío no produce serie', () {
-      final data = DashboardCalculator.build(const WalletSummary(movements: []));
+      final data = DashboardCalculator.build(
+        const WalletSummary(movements: []),
+      );
       expect(data.balanceSeries, isEmpty);
     });
   });
@@ -54,8 +80,20 @@ void main() {
     test('calcula la variación porcentual de egresos', () {
       final summary = WalletSummary(
         movements: [
-          _movement('1', 200, MovementType.expense, DateTime(2026, 11, 4), 'Educación'),
-          _movement('2', 300, MovementType.expense, DateTime(2026, 12, 1), 'Educación'),
+          _movement(
+            '1',
+            200,
+            MovementType.expense,
+            DateTime(2026, 11, 4),
+            'Educación',
+          ),
+          _movement(
+            '2',
+            300,
+            MovementType.expense,
+            DateTime(2026, 12, 1),
+            'Educación',
+          ),
         ],
       );
 
@@ -63,21 +101,42 @@ void main() {
       expect(DashboardCalculator.build(summary).expenseChangePct, 50);
     });
 
-    test('es nulo cuando el mes anterior no tuvo egresos (división por cero)', () {
-      final summary = WalletSummary(
-        movements: [
-          _movement('1', 500, MovementType.income, DateTime(2026, 11, 2), 'Trabajo'),
-          _movement('2', 300, MovementType.expense, DateTime(2026, 12, 1), 'Educación'),
-        ],
-      );
+    test(
+      'es nulo cuando el mes anterior no tuvo egresos (división por cero)',
+      () {
+        final summary = WalletSummary(
+          movements: [
+            _movement(
+              '1',
+              500,
+              MovementType.income,
+              DateTime(2026, 11, 2),
+              'Trabajo',
+            ),
+            _movement(
+              '2',
+              300,
+              MovementType.expense,
+              DateTime(2026, 12, 1),
+              'Educación',
+            ),
+          ],
+        );
 
-      expect(DashboardCalculator.build(summary).expenseChangePct, isNull);
-    });
+        expect(DashboardCalculator.build(summary).expenseChangePct, isNull);
+      },
+    );
 
     test('es nulo cuando solo hay un mes', () {
       final summary = WalletSummary(
         movements: [
-          _movement('1', 300, MovementType.expense, DateTime(2026, 12, 1), 'Educación'),
+          _movement(
+            '1',
+            300,
+            MovementType.expense,
+            DateTime(2026, 12, 1),
+            'Educación',
+          ),
         ],
       );
 

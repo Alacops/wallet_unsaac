@@ -34,15 +34,13 @@ void main() {
   blocTest<WeatherBloc, WeatherState>(
     'obtiene el clima con el repositorio simulado',
     build: () {
-      when(
-        () => repository.fetchCurrentWeather(),
-      ).thenAnswer((_) async => _weather);
+      when(() => repository.fetchCurrentWeather())
+          .thenAnswer((_) async => _weather);
       return WeatherBloc(repository: repository);
     },
     act: (bloc) => bloc.add(const WeatherRequested()),
     expect: () => [const WeatherLoading(), WeatherReady(_weather)],
-    verify: (_) =>
-        verify(() => repository.fetchCurrentWeather()).called(1),
+    verify: (_) => verify(() => repository.fetchCurrentWeather()).called(1),
   );
 
   blocTest<WeatherBloc, WeatherState>(

@@ -23,11 +23,35 @@ Movement _movement(
 void main() {
   final summary = WalletSummary(
     movements: [
-      _movement('1', 1200, MovementType.income, DateTime(2026, 11, 2), 'Trabajo'),
+      _movement(
+        '1',
+        1200,
+        MovementType.income,
+        DateTime(2026, 11, 2),
+        'Trabajo',
+      ),
       _movement('2', 450, MovementType.income, DateTime(2026, 11, 3), 'Beca'),
-      _movement('3', 200, MovementType.expense, DateTime(2026, 11, 4), 'Educación'),
-      _movement('4', 50, MovementType.expense, DateTime(2026, 11, 5), 'Transporte'),
-      _movement('5', 300, MovementType.expense, DateTime(2026, 12, 1), 'Educación'),
+      _movement(
+        '3',
+        200,
+        MovementType.expense,
+        DateTime(2026, 11, 4),
+        'Educación',
+      ),
+      _movement(
+        '4',
+        50,
+        MovementType.expense,
+        DateTime(2026, 11, 5),
+        'Transporte',
+      ),
+      _movement(
+        '5',
+        300,
+        MovementType.expense,
+        DateTime(2026, 12, 1),
+        'Educación',
+      ),
     ],
   );
 

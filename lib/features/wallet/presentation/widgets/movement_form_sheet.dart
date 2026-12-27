@@ -144,8 +144,9 @@ class _MovementFormSheetState extends State<MovementFormSheet> {
                   labelText: 'Categoría',
                   prefixIcon: Icon(Icons.category_outlined),
                 ),
-                validator: (value) =>
-                    ((value ?? '').trim().isEmpty) ? 'Escribe una categoría.' : null,
+                validator: (value) => ((value ?? '').trim().isEmpty)
+                    ? 'Escribe una categoría.'
+                    : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
